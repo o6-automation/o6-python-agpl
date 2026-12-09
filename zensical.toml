@@ -32,7 +32,11 @@ site_author = "o6-automation"
 site_url = "https://docs.o6-automation.com/o6-python/"
 
 # Raw example Markdown downloads are copied after rendering, preserving filenames.
-exclude_docs = "/examples/*/*.md"
+# doc_style.md is the internal contributor style guide and is not published.
+exclude_docs = """
+/examples/*/*.md
+/doc_style.md
+"""
 
 copyright = """
 Copyright &copy; 2026 o6 Automation GmbH
@@ -239,6 +243,7 @@ nav = [
       { "Advanced Applications" = [
           { "GDS PushManagement Receiver" = "examples/advanced_applications-gds_push-server.md" },
           { "Local Discovery Server with mDNS" = "examples/advanced_applications-lds-server.md" },
+          { "Minimal Reverse Connect" = "examples/advanced_applications-reverse_connect-server.md" },
       ]},
   ]},
   # END EXAMPLES

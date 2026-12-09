@@ -391,10 +391,7 @@ robot2 = myns.RobotType(
     },
 )
 print(f"[server] RobotArm2.pose at {o6.NodeId(robot2.pose)}")
-print(
-    f"[client] RobotArm2.pose.tool = {robot2.pose.tool()!r} "
-    f"at {o6.NodeId(robot2.pose.tool)}"
-)
+print(f"[client] RobotArm2.pose.tool = {robot2.pose.tool()!r} " f"at {o6.NodeId(robot2.pose.tool)}")
 # END CODE
 
 

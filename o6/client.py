@@ -38,6 +38,7 @@ import logging
 import operator
 import re
 import threading
+import weakref
 
 from typing import Self
 
@@ -52,9 +53,10 @@ from o6._browse import (
     _simplified_browse_path,
     _translate_paths,
 )
-from o6._datatype_loading import _RemoteDataTypes, _UnknownDataTypes
+from o6._datatype_loading import _read_id, _RemoteDataTypes, _Services, _UnknownDataTypes
 from o6._creation import is_value_envelope, variable_attributes
 from o6._delete import _delete_inputs
+from o6._registration_lock import REGISTRATION_LOCK
 from o6._read import _check_read_status, _read_request, _read_results
 from o6._write import _WRITE_UNSET, _write_inputs, _write_payload, _write_payload_status
 from o6._node_backend import (
@@ -134,19 +136,25 @@ def _namespace_slug(uri: str) -> str:
 
 
 def _remote_namespace_shortname(uri: str, scope: str) -> str:
-    """Return a stable, client-scoped shortname for a remote namespace URI."""
-    base = f"{scope}_{_namespace_slug(uri)}"
+    """Return a server-scoped shortname for a remote namespace URI."""
+    base = f"remote_{_namespace_slug(uri)}"
     candidate = base
-    digest = hashlib.sha256(uri.encode()).hexdigest()[:12]
+    digest = hashlib.sha256(f"{scope}\0{uri}".encode()).hexdigest()[:12]
     collision = 0
     while candidate in o6.ns:
         existing = getattr(o6.ns, candidate)
-        if existing.uri == uri and existing.scope == scope:
+        if existing.uri == uri and existing.scope == scope and not existing.version:
             return candidate
         collision += 1
         suffix = digest if collision == 1 else f"{digest}_{collision}"
         candidate = f"{base}_{suffix}"
     return candidate
+
+
+def _remote_namespace(uri: str, application_uri: str) -> o6.ns.NamespaceModule:
+    with REGISTRATION_LOCK:
+        shortname = _remote_namespace_shortname(uri, application_uri)
+        return o6.ns.register(shortname, uri, scope=application_uri)
 
 
 def _history_read_value_id(nodeid: NodeIdLike) -> ns0.datatypes.HistoryReadValueId:
@@ -182,8 +190,9 @@ def _unwrap_history_read(response: Any, is_scalar: bool, indices: list[int] | No
     return out
 
 
-# `next()` on a count is atomic, so concurrent clients get distinct auto-names
 _client_name_counter = itertools.count(1)
+_live_clients: weakref.WeakValueDictionary[str, Client] = weakref.WeakValueDictionary()
+_client_names_lock = threading.RLock()
 # Seconds a collected client waits for its SecureChannel to close
 _FINALIZE_CLOSE_TIMEOUT = 1.0
 
@@ -208,8 +217,8 @@ class Client(_NativeClient):
     [`MaybeAwaitable`][o6.MaybeAwaitable]. Operations on a disconnected client
     raise.
 
-    See the [Client guide](manual/client/index.md) and the
-    [tutorials](tutorials/index.md).
+    See the [Client guide](../manual/client/index.md) and the
+    [tutorials](../tutorials/index.md).
     """
 
     _loop: asyncio.AbstractEventLoop
@@ -291,13 +300,13 @@ class Client(_NativeClient):
                 Same as `client.config.setUsernamePassword(username, password)`.
                 Password-token encryption does not authenticate the server
                 without `certificate`, `privateKey` and `trustList`. See
-                [Secured connections](manual/client/lifecycle.md#secured-connections).
+                [Secured connections](../manual/client/lifecycle.md#secured-connections).
             password: Password for `username`.
             allowNonePolicyPassword: Permit sending a username/password token
                 without encryption. `False` also when credentials are given.
                 Same as `client.config.allowNonePolicyPassword`.
-            name: Client name. Must be a valid Python identifier, unique in
-                the process, and not `server<digits>`, `global` or `::global`.
+            name: Client name. Must be a valid Python identifier, unique among
+                live clients, and not `server<digits>`, `global` or `::global`.
                 Defaults to a generated `clientN`.
 
         Raises:
@@ -305,6 +314,19 @@ class Client(_NativeClient):
                 `securityPolicy` is an unknown short name.
         """
         _requireClient()
+        if name:
+            if not name.isidentifier():
+                raise ValueError(
+                    f"name must be a valid Python identifier (letters, digits, underscores, "
+                    f"not starting with a digit), got {name!r}"
+                )
+            if re.fullmatch(r"server\d+", name):
+                raise ValueError(
+                    f"Client name is reserverd: {name!r}, matches pattern 'server{{number}}'"
+                )
+            if name in ["::global", "global"]:
+                raise ValueError(f"Client name is reserverd: {name!r}'")
+
         owns_loop = False
         if loop is None:
             try:
@@ -338,32 +360,12 @@ class Client(_NativeClient):
         self._reportedDataTypes: set[Any] = set()
         # Counts the native namespace snapshots applied; see `_apply_namespace_snapshot`.
         self._namespace_applications = 0
+        self._server_application_uri: str | None = None
         self._notification_sync_lock = threading.Lock()
         self._notification_scopes: dict[str, NotificationHandlers] = {
             scope: NotificationHandlers(partial(self._sync_notification_scope, scope))
             for scope in _NOTIFICATION_SCOPES
         }
-
-        if name:
-            if not name.isidentifier():
-                raise ValueError(
-                    f"name must be a valid Python identifier (letters, digits, underscores, "
-                    f"not starting with a digit), got {name!r}"
-                )
-            import re
-
-            if re.fullmatch(r"server\d+", name):
-                raise ValueError(
-                    f"Client name is reserverd: {name!r}, matches pattern 'server{{number}}'"
-                )
-            if name in ["::global", "global"]:
-                raise ValueError(f"Client name is reserverd: {name!r}'")
-        else:
-            name = f"client{next(_client_name_counter)}"
-
-        self._name = name
-        if self._name + "_ns1" in o6.ns:
-            raise ValueError(f"Client name {self._name} is not unique")
 
         super().__init__(logger=logger, loop=loop)
         self._unknownDataTypes = _UnknownDataTypes(self)
@@ -406,6 +408,26 @@ class Client(_NativeClient):
         self.objects = nodes.ObjectNode(self._node_backend, "i=85", o6.QualifiedName(0, "Objects"))
         self.types = nodes.ObjectNode(self._node_backend, "i=86", o6.QualifiedName(0, "Types"))
         self.views = nodes.ObjectNode(self._node_backend, "i=87", o6.QualifiedName(0, "Views"))
+
+        self._name = name
+        self._claim_name()
+
+    def _claim_name(self) -> None:
+        with _client_names_lock:
+            if not self._name:
+                candidate = f"client{next(_client_name_counter)}"
+                while candidate in _live_clients:
+                    candidate = f"client{next(_client_name_counter)}"
+                self._name = candidate
+            owner = _live_clients.get(self._name)
+            if owner is not None and owner is not self:
+                raise ValueError(f"Client name {self._name} is not unique")
+            _live_clients[self._name] = self
+
+    def _release_name(self) -> None:
+        with _client_names_lock:
+            if _live_clients.get(self._name) is self:
+                del _live_clients[self._name]
 
     @classmethod
     def newFromFile(
@@ -586,7 +608,7 @@ class Client(_NativeClient):
         decorator, a callable or a list, like the
         `Server.on<category>Notification` registries.
 
-        See [Notification handler](manual/client/notification-handler.md).
+        See [Notification handler](../manual/client/notification-handler.md).
         """
         return self._notification_scopes["global"]
 
@@ -601,7 +623,7 @@ class Client(_NativeClient):
         Fires on connection start and stop, independent of
         `onGlobalNotification`.
 
-        See [Notification handler](manual/client/notification-handler.md).
+        See [Notification handler](../manual/client/notification-handler.md).
         """
         return self._notification_scopes["lifecycle"]
 
@@ -615,7 +637,7 @@ class Client(_NativeClient):
 
         Independent of `onGlobalNotification`.
 
-        See [Notification handler](manual/client/notification-handler.md).
+        See [Notification handler](../manual/client/notification-handler.md).
         """
         return self._notification_scopes["service"]
 
@@ -663,25 +685,6 @@ class Client(_NativeClient):
 
         return self._run_on_loop(_create)
 
-    async def _set_ns1_mapping(self) -> None:
-        sup = super()
-
-        async def get_application_uri() -> str:
-            request = ns0.datatypes.GetEndpointsRequest()
-            request.endpointUrl = self.config.endpointUrl
-            response = await self.serviceGetEndpoints(request)  # type: ignore[misc]
-            application_uri = response.endpoints[0].server.applicationUri
-            return application_uri
-
-        application_uri = await get_application_uri()
-
-        ns = o6.ns.register(
-            shortname=self._name + "_ns1",
-            uri=application_uri,
-            scope=self.config.endpointUrl,
-        )
-        self._application_namespace_index = ns.index
-
     def connect(
         self,
         noSession: bool = False,
@@ -717,38 +720,30 @@ class Client(_NativeClient):
         """
         sup = super()
 
-        if noSession:
-
-            async def _connect() -> None:
-                self._node_backend.invalidate_children()
-                self.config._finalize_encryption()  # no-op if cert/key not set or already applied
+        async def _connect() -> None:
+            self._claim_name()
+            self._server_application_uri = None
+            self._node_backend.invalidate_children()
+            # Credentials may have been set after construction.
+            self.config._finalize_encryption()
+            if noSession:
                 await sup._connect_secure_channel()  # type: ignore[attr-defined]
+                return
 
-        else:
-
-            async def _connect() -> None:
-                # sup._connect() creates AND activates the session on the server.
+            await sup._connect()  # type: ignore[attr-defined]
+            try:
+                await self.updateRemoteNamespaces()  # type: ignore[misc]
+                if createDefaultSubscription:
+                    await self._create_default_subscription()
+            except BaseException:
                 # Failed post-connect setup must not leave the session open.
-                self._node_backend.invalidate_children()
-                # Credentials may have been set after construction.
-                self.config._finalize_encryption()
-                await sup._connect()  # type: ignore[attr-defined]
                 try:
-                    await self._set_ns1_mapping()
-                    await self.updateRemoteNamespaces()  # type: ignore[misc]
-                    if createDefaultSubscription:
-                        await self._create_default_subscription()
-                except BaseException:
-                    try:
-                        result = sup._disconnect()  # type: ignore[attr-defined]
-                        if result is not None:
-                            await result
-                    except Exception:
-                        # Surface the original failure
-                        self._logger.warning(
-                            "Disconnect after a failed connect failed", exc_info=True
-                        )
-                    raise
+                    result = sup._disconnect()  # type: ignore[attr-defined]
+                    if result is not None:
+                        await result
+                except Exception:
+                    self._logger.warning("Disconnect after a failed connect failed", exc_info=True)
+                raise
 
         # Restart a worker that disconnect() stopped
         self._worker_pending = self._worker is not None
@@ -777,10 +772,8 @@ class Client(_NativeClient):
         sup = super()
 
         if closeSession:
-            if self._loop.is_closed():
-                return None
-
-            if self._worker is not None and not self._worker.running:
+            if self._loop.is_closed() or (self._worker is not None and not self._worker.running):
+                self._release_name()
                 return None
 
             async def _disconnect() -> None:
@@ -804,6 +797,8 @@ class Client(_NativeClient):
                 # (connection_lost, etc.) before stopping the event loop.
                 for _ in range(10):
                     await asyncio.sleep(0)
+                if not self._is_live():
+                    self._release_name()
 
             result = self._run_on_loop(_disconnect)
 
@@ -846,6 +841,8 @@ class Client(_NativeClient):
         sup = super()
 
         async def _connect() -> None:
+            self._claim_name()
+            self._server_application_uri = None
             await sup._start_reverse_connect(port, hostnames or [])  # type: ignore[attr-defined]
 
         # Restart a worker that disconnect() stopped
@@ -1511,12 +1508,14 @@ class Client(_NativeClient):
             if uris:
                 entries.append((uris[0], 0, 0))
             if len(uris) > 1:
-                entries.append((uris[1], 1, 1))
-                application_index = getattr(self, "_application_namespace_index", None)
-                if application_index is not None:
-                    entries.append((uris[1], application_index, 1))
+                if self._server_application_uri is None:
+                    request = ns0.datatypes.GetEndpointsRequest()
+                    request.endpointUrl = self.config.endpointUrl
+                    response = await self.serviceGetEndpoints(request)  # type: ignore[misc]
+                    self._server_application_uri = response.endpoints[0].server.applicationUri
+                application_ns = _remote_namespace(uris[1], self._server_application_uri)
+                entries.extend(((uris[1], 1, 1), (uris[1], application_ns.index, 1)))
 
-            scope = self._name
             candidates: dict[int, list[Any]] = {}
             selected: dict[int, Any] = {}
             for wire_index, uri in enumerate(uris[2:], 2):
@@ -1525,18 +1524,13 @@ class Client(_NativeClient):
                 hits = [
                     hit
                     for hit in o6.ns.filter(uri=uri)
-                    if hit.scope in (scope, o6.ns._GLOBAL_SCOPE)
+                    if hit.scope in (self._name, o6.ns._GLOBAL_SCOPE)
                 ]
                 if not hits:
-                    hits = [
-                        o6.ns.register(
-                            shortname=_remote_namespace_shortname(uri, scope),
-                            uri=uri,
-                            scope=scope,
-                        )
-                    ]
+                    assert self._server_application_uri is not None
+                    hits = [_remote_namespace(uri, self._server_application_uri)]
                 candidates[wire_index] = hits
-                selected[wire_index] = _select_namespace_candidate(hits, scope)
+                selected[wire_index] = _select_namespace_candidate(hits, self._name)
             _load_namespace_modules(selected.values())
 
             provisional = [
@@ -1562,7 +1556,9 @@ class Client(_NativeClient):
                     server_version, _ = await _get_namespace_version_and_publication_date(
                         mapped_index
                     )
-                    selected[wire_index] = _select_namespace_candidate(hits, scope, server_version)
+                    selected[wire_index] = _select_namespace_candidate(
+                        hits, self._name, server_version
+                    )
                     chosen = selected[wire_index]
                     if (
                         chosen.version
@@ -1604,6 +1600,8 @@ class Client(_NativeClient):
                             "Restoring the namespace mapping after a failed refresh failed"
                         )
                 raise
+            if len(uris) > 1:
+                self._application_namespace_index = application_ns.index
             self._namespace_snapshot = final_snapshot
             self._namespace_snapshot_uris = uris
             self._namespace_snapshot_selected = {
@@ -1667,12 +1665,13 @@ class Client(_NativeClient):
         name = o6.LocalizedText(serverName)
         registered = ns0.datatypes.RegisteredServer(
             serverUri=serverUri,
-            productUri=productUri,
             serverNames=[name],
             serverType=serverType,
             discoveryUrls=discoveryUrls,
             isOnline=True,
         )
+        if productUri != "":
+            registered.productUri = productUri
         configuration = None
         if mdnsServerName is not None or serverCapabilities is not None:
             configuration = ns0.datatypes.MdnsDiscoveryConfiguration(
@@ -1918,6 +1917,24 @@ class Client(_NativeClient):
 
         return self._run_on_loop(_read)
 
+    async def _resolve_empty_write_types(self, items: list[ns0.datatypes.WriteValue]) -> None:
+        """Read the declared DataTypes for untyped empty arrays before issuing the Write."""
+        empty = [item for item in items if item.value._needs_array_type]
+        if not empty:
+            return
+        reads = [_read_id(item.nodeId, o6.AttributeId.DATA_TYPE) for item in empty]
+        try:
+            types = await _Services(self)._read(reads)
+        except o6.StatusCodeError:
+            # A server can permit the Write even if it rejects the metadata Read.
+            return
+        for item, result in zip(empty, types):
+            if result.status and result.status & (o6.StatusCode.BAD | o6.StatusCode.UNCERTAIN):
+                continue
+            data_type = result.value
+            if isinstance(data_type, o6.NodeId):
+                item.value = item.value._with_array_type(data_type)
+
     def write(
         self,
         target: NodeIdLike | list[NodeIdLike] | Mapping[NodeIdLike, Any],
@@ -1933,8 +1950,10 @@ class Client(_NativeClient):
                 from target to value.
             value: The value for one target, or a list of equal length for a
                 list of targets. Omit it for a mapping. A list for a single
-                target is an array value. `None` writes a null value where the
-                target allows it. Omitting the value for a single target
+                target is an array value. For an untyped empty array, the client
+                reads the target's DataType and uses its built-in element type
+                when available. `None` writes a null value where the target
+                allows it. Omitting the value for a single target
                 raises `ValueError`. A DataValue keeps its supported status and
                 timestamps. An attribute other than Value needs a value of its
                 DataType, and status or timestamps give
@@ -1983,6 +2002,8 @@ class Client(_NativeClient):
             if items:
                 if not self.connected:
                     raise RuntimeError("Client is not connected")
+                if attribute == o6.AttributeId.VALUE:
+                    await self._resolve_empty_write_types(items)
                 response = await self.serviceWrite(request)
                 response.responseHeader.serviceResult.check(message="Write service")
                 if len(response.results) != len(items):
@@ -3152,7 +3173,8 @@ class Client(_NativeClient):
             item.sourceNodeId = o6.NodeId(source)
             item.referenceTypeId = o6.NodeId(reftype)
             item.isForward = forward
-            item.targetServerUri = targetServerUri
+            if targetServerUri != "":
+                item.targetServerUri = targetServerUri
             item.targetNodeId = (
                 target
                 if isinstance(target, o6.ExpandedNodeId)

@@ -20,6 +20,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 import enum
 from functools import partial
+import heapq
 import logging
 from types import ModuleType
 from typing import Any, Callable
@@ -709,6 +710,39 @@ def _template_abstract_types(root: InstanceDeclaration) -> set[o6.NodeId]:
     return found
 
 
+def _instance_order_key(nodeid: Any) -> o6.NodeId | None:
+    try:
+        return o6.NodeId(nodeid) if nodeid is not None else None
+    except (TypeError, ValueError, OverflowError):
+        # Let construction report an unresolvable NodeId at its original root.
+        return None
+
+
+def _ordered_instance_roots(
+    roots: list[InstanceDeclaration], owners: dict[o6.NodeId, int]
+) -> list[InstanceDeclaration]:
+    """Visit ready roots in declaration order, preserving the original order on a cycle."""
+    ready: list[int] = []
+    dependents: dict[int, list[int]] = {}
+    for index, root in enumerate(roots):
+        parent = _instance_order_key(root.parent)
+        owner = owners.get(parent) if parent is not None else None
+        if owner is None:
+            ready.append(index)
+        else:
+            dependents.setdefault(owner, []).append(index)
+
+    if not dependents:
+        return roots
+    ordered = []
+    while ready:
+        index = heapq.heappop(ready)
+        ordered.append(roots[index])
+        for child in dependents.get(index, ()):
+            heapq.heappush(ready, child)
+    return ordered if len(ordered) == len(roots) else roots
+
+
 def _materialize_instances(
     server: o6.Server,
     instances: list[Any],
@@ -723,27 +757,27 @@ def _materialize_instances(
             for declaration in (_instance_declaration(instance),)
         }.values()
     )
-    declarations: list[InstanceDeclaration] = []
-    pending = list(roots)
+    owners: dict[o6.NodeId, int] = {}
+    children_by_parent: dict[str, list[InstanceDeclaration]] = {}
     seen_declarations: set[int] = set()
-    while pending:
-        declaration = pending.pop()
-        if id(declaration) in seen_declarations:
-            continue
-        seen_declarations.add(id(declaration))
-        declarations.append(declaration)
-        pending.extend(declaration.children)
+    for index, root in enumerate(roots):
+        pending = [root]
+        while pending:
+            declaration = pending.pop()
+            if id(declaration) in seen_declarations:
+                continue
+            seen_declarations.add(id(declaration))
+            nodeid = _instance_order_key(declaration.nodeid)
+            if nodeid is not None:
+                owners[nodeid] = index
+            if declaration.parent is not None:
+                children_by_parent.setdefault(str(declaration.parent), []).append(declaration)
+            pending.extend(declaration.children)
 
     if materialized is None:
         materialized = {}
     if completed_roots is None:
         completed_roots = set()
-    materialized_roots: list[Any] = []
-    children_by_parent: dict[str, list[Any]] = {}
-    for declaration in declarations:
-        parent = declaration.parent
-        if parent is not None:
-            children_by_parent.setdefault(str(parent), []).append(declaration)
 
     def abstract_mandatory_types(type_nodeid: Any) -> set[o6.NodeId]:
         found: set[o6.NodeId] = set()
@@ -798,8 +832,8 @@ def _materialize_instances(
             pending.extend(child.children)
         return found
 
+    roots = _ordered_instance_roots(roots, owners)
     for declaration in roots:
-        materialized_roots.append(declaration)
         if id(declaration) in completed_roots:
             continue
         parent = declaration.parent
@@ -855,7 +889,7 @@ def _materialize_instances(
 
         completed_roots.add(id(declaration))
 
-    _materialize_instance_references(server, materialized_roots, materialized)
+    _materialize_instance_references(server, roots, materialized)
 
 
 def _materialize_instance_references(

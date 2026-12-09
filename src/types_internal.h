@@ -297,6 +297,9 @@ PyObject *pyUADataValue_repr(PyObject *self);
 void pyUADataValue_dealloc(PyObject *self);
 int pyUADataValue_traverse(PyObject *self, visitproc visit, void *arg);
 extern PyGetSetDef pyUADataValue_getsets[];
+extern PyMethodDef pyUADataValue_methods[];
+bool pyUADataValue_needsArrayType(PyObject *self);
+const UA_DataType *builtinWriteArrayType(const UA_NodeId *dataType);
 
 /* DiagnosticInfo functions */
 int pyUADiagnosticInfo_init(PyObject *self, PyObject *args, PyObject *kwds);

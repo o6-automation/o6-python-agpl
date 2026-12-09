@@ -20,7 +20,8 @@ Client for the Distilling-System Server
 
 Talks to the `server.py` example: it connects, browses the
 ``DistillingSystem`` address space, reads the current batch state,
-writes the writable ``Operating`` / ``Setpoint`` variables, calls
+writes the writable ``SimulationSpeed`` / ``ManualControl`` variables
+and an actuator, calls
 the ``Shutdown`` method, and finally subscribes to the
 ``LastEventMessage`` variable to receive server-pushed event
 notifications as the sim cycles.
@@ -120,6 +121,8 @@ try:
                 "ns=1;i=1202",  # Status/Cycle
                 "ns=1;i=1203",  # Status/Operating
                 "ns=1;i=1204",  # Status/Setpoint
+                "ns=1;i=1205",  # Status/ManualControl
+                "ns=1;i=1206",  # Status/SimulationSpeed
                 "ns=1;i=1301",  # Kettle/Level
                 "ns=1;i=1302",  # Kettle/Temperature
                 "ns=1;i=1401",  # Distillate/Level
@@ -136,6 +139,8 @@ try:
             "Cycle",
             "Operating",
             "Setpoint",
+            "ManualControl",
+            "SimulationSpeed",
             "Kettle/Level",
             "Kettle/Temperature",
             "Distillate/Level",
@@ -159,11 +164,13 @@ except Exception as e:
 # BEGIN MD
 # ## 4. Writing the Writable Variables
 # The sim is autonomous: it drives its own valves and heater.
-# But the two writable OPC UA variables ``Operating`` (pause the
-# state machine) and ``Setpoint`` (target distilling temperature)
-# are exactly the knobs a client is expected to control.
+# A client controls it through ``SimulationSpeed`` (a multiplier
+# on simulation time, 0.1 to 100) and ``ManualControl``. While
+# ``ManualControl`` is ``True`` the batch sequence pauses and the
+# writable actuators ``FillValve``, ``DrainValve`` and ``Heater``
+# drive the still.
 #
-# Wrapping the value in `Double(0.0)` is optional; the SDK
+# Wrapping the value in `Double(5.0)` is optional; the SDK
 # infers the OPC UA data type from the Python type you pass in.
 # We use the explicit form here to make the wire type obvious.
 # END MD
@@ -173,22 +180,25 @@ try:
     with Client(endpoint_url) as client:
         print("\n--- 4. Writing the Writable Variables ---")
 
-        # Change the setpoint: a hotter distillation.
-        client.write("ns=1;i=1204", Double(90.0))
-        new_setpoint = client.read("ns=1;i=1204")
-        print(f"Wrote Setpoint -> 90.0 °C (verified = {new_setpoint})")
-
-        # Toggle Operating: pause the sim.
-        client.write("ns=1;i=1203", False)
+        # Run the sim five times faster.
+        client.write("ns=1;i=1206", Double(5.0))
         time.sleep(0.2)
-        new_operating = client.read("ns=1;i=1203")
-        print(f"Wrote Operating -> False (verified = {new_operating})")
+        new_speed = client.read("ns=1;i=1206")
+        print(f"Wrote SimulationSpeed -> 5.0 (verified = {new_speed})")
 
-        # Resume the sim.
-        client.write("ns=1;i=1203", True)
+        # Take over: pause the batch sequence and switch the heater on.
+        client.write("ns=1;i=1205", True)
         time.sleep(0.2)
-        new_operating = client.read("ns=1;i=1203")
-        print(f"Wrote Operating -> True (verified = {new_operating})")
+        client.write("ns=1;i=1503", True)
+        time.sleep(0.2)
+        heater = client.read("ns=1;i=1503")
+        print(f"Wrote ManualControl -> True, Heater -> True (verified = {heater})")
+
+        # Hand control back to the batch sequence at normal speed.
+        client.write(["ns=1;i=1205", "ns=1;i=1206"], [False, Double(1.0)])
+        time.sleep(0.2)
+        manual = client.read("ns=1;i=1205")
+        print(f"Wrote ManualControl -> False (verified = {manual})")
 # END CODE
 
 except StatusCodeError as e:

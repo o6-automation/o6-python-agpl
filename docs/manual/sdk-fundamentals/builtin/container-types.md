@@ -25,10 +25,28 @@ value.value = np.array([1.0, 2.0, 3.0], dtype=np.float64)
 value.value = None
 ```
 
-A non-empty sequence infers its element type from the first element; all
-elements must be convertible to that type. A NumPy array selects its element
-type from its dtype. Use a typed NumPy array for an empty array; bare `[]` has
-no inferable element type. `None` represents an empty Variant (a null value).
+A non-empty sequence or object ndarray takes its element type from the first
+element. All elements must be convertible to that type. A numeric NumPy array
+uses its dtype even when empty. `None` represents a null Variant.
+
+Use `[]` or `np.empty(0, dtype=object)` to clear an array Variable.
+`server.write` uses the Variable's declared built-in DataType. For example,
+clearing an Int32 array gives an empty array with `dtype=int32`.
+`client.write` reads the DataType before sending the Write and groups these
+lookups for batch writes. For a structure array or an unavailable DataType,
+the SDK sends `ExtensionObject[0]`. A strict server can reject this fallback
+with `BadTypeMismatch` for a built-in array.
+
+To supply the type yourself and skip the lookup, use a typed array such as
+`np.empty(0, dtype=o6.UInt16)` or set `__o6_element_type__` on a list subclass.
+
+```python
+class UInt16Array(list):
+    __o6_element_type__ = o6.UInt16
+
+
+value = o6.DataValue(value=UInt16Array())
+```
 
 ## DataValue
 

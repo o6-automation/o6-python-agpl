@@ -18,7 +18,13 @@
 
 from o6.ns import _initialize_namespace
 
-_initialize_namespace(__name__, shortname='direction2d', uri='http://example.com/direction2d/', version='1.0.0', publication_date='2024-01-01T00:00:00Z')
+_initialize_namespace(
+    __name__,
+    shortname="direction2d",
+    uri="http://example.com/direction2d/",
+    version="1.0.0",
+    publication_date="2024-01-01T00:00:00Z",
+)
 
 from . import datatypes as datatypes
 from . import instances as instances

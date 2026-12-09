@@ -5,6 +5,17 @@ For a long-running application, check the
 a valid Credential, the process exits ten minutes after importing `o6`.
 The AGPL build has no Script Mode timer.
 
+When Script Mode expires, the process ends without Python shutdown:
+
+- `atexit` handlers and `finally` blocks don't run, and unflushed buffers,
+  such as those of open files or `sys.stdout`, are lost.
+- On Linux and macOS the timer is the process's `SIGALRM`. In Script Mode, don't
+  use `signal.alarm()`, `signal.setitimer(signal.ITIMER_REAL, ...)` or a
+  `SIGALRM` handler. They replace the timer or its handler.
+- To keep a host application running, import `o6` only in a child process,
+  for example one started with `multiprocessing`. The timer then ends only that
+  process.
+
 ## Creating and running a server
 
 You create a server, configure it, add nodes and start it. You can add nodes
@@ -280,6 +291,15 @@ finally:
 
 The URL getter preserves the configured list, including `[]`; it does not
 synthesize fallback URLs, resolve wildcard addresses, or discover dynamic ports.
+
+Listeners use the OPC UA TCP transport (`opc.tcp://`) only. o6\\Python does not
+support the WebSocket transport (`opc.ws://`, `opc.wss://`) yet: a server
+opens no listener for such a URL, and a client rejects it. A relay between
+the transports works around this for the binary WebSocket subprotocol
+`opcua+uacp`. For WebSocket clients, the relay accepts their WebSocket
+connections and forwards the payload to the server's `opc.tcp://` endpoint.
+For an o6\\Python client and a WebSocket-only server, it accepts `opc.tcp://`
+connections and forwards them over WebSocket.
 
 ### Security
 

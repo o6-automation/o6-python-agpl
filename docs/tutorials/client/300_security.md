@@ -2,9 +2,9 @@
 
 Secure the connection to the distillery with certificates, encryption and a user login.
 
-On an open channel, anyone who can reach the server can browse it, read the Kettle values, write `Setpoint` and call `Shutdown`. Two clients connect to the distillery in production:
+On an open channel, anyone who can reach the server can browse it, read the Kettle values, write `SimulationSpeed` and call `Shutdown`. Two clients connect to the distillery in production:
 
-- A *control plane* runs the recipe. It writes the setpoint and starts batches.
+- A *control plane* runs the process. It sets the simulation speed and takes manual control.
 - An *HMI dashboard* shows the process to an operator. It only reads and subscribes to events.
 
 The configuration has four parts:
@@ -36,7 +36,7 @@ whether messages are signed or encrypted. The server separately authenticates
 the user and authorizes each operation.
 
 !!! info
-    This tutorial expects the [example server running](../setup.md) in the background. It builds on [Connect](100_connect.md), [Browse](110_browse.md) and [Read and write](120_read-write-node.md). The snippets use the distillery's `DistillingSystem` at `ns=1;i=1000` and the writable `Status.Setpoint` at `ns=1;i=1204`.
+    This tutorial expects the [example server running](../setup.md) in the background. It builds on [Connect](100_connect.md), [Browse](110_browse.md) and [Read and write](120_read-write-node.md). The snippets use the distillery's `DistillingSystem` at `ns=1;i=1000` and the writable `Status.SimulationSpeed` at `ns=1;i=1206`.
 
 !!! warning
     The example server from [Set the Stage](../setup.md) takes no certificate, trust list or `UserTokenPolicy` arguments. It always runs with `SecurityMode.NONE` and anonymous sessions. The secured client configurations below require a server with matching security settings. To run them end to end, start a server with the matching certificate, trust list and `UserTokenPolicy` (see the [complete secured client/server example](../../manual/server/security.md#a-secured-clientserver-pair)). That example uses a single Temperature Variable; it does not configure the distillery model used here.
@@ -181,7 +181,7 @@ The handshake completes when both applications trust the peer certificate, the e
 If the trust chain, the policy negotiation or the `ActivateSession` step fails, `connect()` raises. The most common cause is a server that doesn't trust the client certificate, which surfaces as `BadSecurityChecksFailed` or a similar status code.
 
 !!! info
-    Build the same client with `username="hmi"`. The connect succeeds, but `client.write("ns=1;i=1204", 90.0)` returns `BadUserAccessDenied` if the server's authorization rules deny the HMI that operation. Check the returned StatusCode; a Node API write raises `StatusCodeError` instead. The same write from the control plane succeeds.
+    Build the same client with `username="hmi"`. The connect succeeds, but `client.write("ns=1;i=1206", 5.0)` returns `BadUserAccessDenied` if the server's authorization rules deny the HMI that operation. Check the returned StatusCode; a Node API write raises `StatusCodeError` instead. The same write from the control plane succeeds.
 
 #### Putting it all together
 
@@ -203,11 +203,11 @@ with Client(
     password="s3cr3t",
 ) as client:
     # Read the current state
-    setpoint = client.read("ns=1;i=1204")
-    print("setpoint:", setpoint)
+    speed = client.read("ns=1;i=1206")
+    print("simulation speed:", speed)
 
-    # Write a new setpoint (allowed for the "control" user)
-    status = client.write("ns=1;i=1204", 90.0)
+    # Write a new speed factor (allowed for the "control" user)
+    status = client.write("ns=1;i=1206", 5.0)
     print("write status:", status)
 ```
 

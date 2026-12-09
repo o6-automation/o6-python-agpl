@@ -129,7 +129,7 @@ class MonitoredItem:
 
     Awaiting the item returns it once the server has assigned its `id`.
 
-    See [Managing monitored items](manual/client/subscriptions.md#managing-monitored-items).
+    See [Managing monitored items](../manual/client/subscriptions.md#managing-monitored-items).
     """
 
     DataChangeCallback: TypeAlias = (
@@ -200,8 +200,8 @@ class MonitoredItem:
         nodeid: NodeIdLike | ns0.datatypes.ReadValueId,
         callback: MonitoredItem.DataChangeCallback,
         attribute_id: o6.AttributeId = o6.AttributeId.VALUE,
-        index_range: o6.IndexRange = "",
-        data_encoding: Any = "",
+        index_range: o6.IndexRange = None,
+        data_encoding: Any = None,
         sampling_interval: float = 250.0,
         value_only: bool = True,
         on_created: MonitoredItem.CreatedCallback | None = None,
@@ -217,14 +217,18 @@ class MonitoredItem:
             item, on_created, on_deleted, subscription._client._logger
         )
         if isinstance(nodeid, ns0.datatypes.ReadValueId):
-            item._item_to_monitor = copy.copy(nodeid)
+            item._item_to_monitor.nodeId = nodeid.nodeId
+            item._item_to_monitor.attributeId = nodeid.attributeId
+            index_range = nodeid.indexRange
+            data_encoding = nodeid.dataEncoding
         else:
             item._item_to_monitor.nodeId = o6.NodeId(nodeid)
             item._item_to_monitor.attributeId = attribute_id
-            item._item_to_monitor.indexRange = _index_range_to_string(index_range) or ""
-            item._item_to_monitor.dataEncoding = (
-                o6.QualifiedName(data_encoding) if isinstance(data_encoding, str) else data_encoding
-            )
+        item_range = _index_range_to_string(index_range)
+        if item_range:
+            item._item_to_monitor.indexRange = item_range
+        if data_encoding is not None:
+            item._item_to_monitor.dataEncoding = data_encoding
         item._monitoring_params.samplingInterval = sampling_interval
         item._monitoring_params.queueSize = queue_size
         item._monitoring_params.discardOldest = discard_oldest
@@ -726,7 +730,7 @@ class Subscription:
     Configuration properties are read-only. Timing properties report the values
     revised by the server. Publishing controls report locally recorded settings.
 
-    See [Managing subscriptions explicitly](manual/client/subscriptions.md#managing-subscriptions-explicitly).
+    See [Managing subscriptions explicitly](../manual/client/subscriptions.md#managing-subscriptions-explicitly).
     """
 
     def __init__(

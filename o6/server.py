@@ -233,13 +233,13 @@ class Event(MutableMapping[o6.QualifiedName | str, Any]):
     Field keys are BrowseNames of fields of the event type (`"BatchId"`),
     paths of BrowseNames (`"/plant:BatchId"`), or
     [`QualifiedName`][o6.QualifiedName] values. See
-    [Event fields](manual/server/events.md#event-fields).
+    [Event fields](../manual/server/events.md#event-fields).
 
     When `eventType` is `None`, each `trigger()` resolves it from
     `eventInstance`'s type if supplied, otherwise from `source`'s declared
     `GeneratesEvent` target. The draft itself keeps `eventType=None`.
 
-    See [Events](manual/server/events.md#events).
+    See [Events](../manual/server/events.md#events).
     """
 
     _server: "Server" = field(repr=False)
@@ -313,7 +313,7 @@ class Role:
 
     The criteria fields decide which sessions the server grants the role to.
 
-    See [Role-based access control](manual/server/security.md#role-based-access-control).
+    See [Role-based access control](../manual/server/security.md#role-based-access-control).
     """
 
     name: o6.QualifiedName | str
@@ -363,7 +363,7 @@ class SessionActivation:
     applied right after activation, once the server has evaluated its own role
     identity mappings.
 
-    See [Role-based access control](manual/server/security.md#role-based-access-control).
+    See [Role-based access control](../manual/server/security.md#role-based-access-control).
     """
 
     context: Any = None
@@ -385,7 +385,7 @@ class Session:
     Session attributes are the OPC UA per-session key/value store, readable by
     the client through the SessionDiagnostics object.
 
-    See [The Session proxy](manual/server/security.md#the-session-proxy).
+    See [The Session proxy](../manual/server/security.md#the-session-proxy).
     """
 
     def __init__(self, server: "Server", sessionId: o6.NodeId, context: Any = None) -> None:
@@ -512,7 +512,7 @@ class MethodCallback(Protocol):
     `Server.implement`. The callback may be a coroutine function, in which case
     the server awaits it on its own event loop.
 
-    See [Methods](manual/server/callbacks.md#methods).
+    See [Methods](../manual/server/callbacks.md#methods).
     """
 
     def __call__(
@@ -542,7 +542,7 @@ class VariableReadCallback(Protocol):
     Registered with [`o6.read`][o6.read] or `Server.addVariable`. The callback
     runs on the server's event loop, so it must not block.
 
-    See [Variables](manual/server/callbacks.md#variables).
+    See [Variables](../manual/server/callbacks.md#variables).
     """
 
     def __call__(
@@ -572,7 +572,7 @@ class VariableWriteCallback(Protocol):
     Registered with [`o6.write`][o6.write] or `Server.addVariable`. The callback
     runs on the server's event loop, so it must not block.
 
-    See [Variables](manual/server/callbacks.md#variables).
+    See [Variables](../manual/server/callbacks.md#variables).
     """
 
     def __call__(
@@ -694,7 +694,7 @@ temperature._permissions = {
 
 Server-specific roles are registered through `server.roles.add(...)` instead.
 
-See [Role-based access control](manual/server/security.md#role-based-access-control).
+See [Role-based access control](../manual/server/security.md#role-based-access-control).
 """
 
 
@@ -710,7 +710,7 @@ class NodePermissions:
     `recursive=True` to apply to the whole subtree. Every operation raises
     `StatusCodeError` if the node is gone.
 
-    See [Role-based access control](manual/server/security.md#role-based-access-control).
+    See [Role-based access control](../manual/server/security.md#role-based-access-control).
     """
 
     def __init__(self, server: "Server", nodeId: o6.NodeId) -> None:
@@ -914,7 +914,7 @@ class AccessControl:
     Every hook runs on the server's event loop with a
     [`Session`][o6.server.Session] proxy, so hooks must not block.
 
-    See [Access control and authentication](manual/server/security.md#access-control-and-authentication).
+    See [Access control and authentication](../manual/server/security.md#access-control-and-authentication).
     """
 
     _authorization_hooks = (
@@ -1433,14 +1433,14 @@ class Server(_NativeServer):
     async task on another loop while the worker runs, which receives an
     awaitable. See [`MaybeAwaitable`][o6.MaybeAwaitable].
 
-    See the [Server guide](manual/server/index.md) and
-    [Server callbacks](manual/server/callbacks.md).
+    See the [Server guide](../manual/server/index.md) and
+    [Server callbacks](../manual/server/callbacks.md).
 
     `config` exposes native quotas, interval and queue ranges, and listener URLs.
     Its getters return synchronous detached values; these settings require a
     fully stopped server for assignment. Configure encryption before custom
     settings because `config.setEncryption()` resets native defaults. See
-    [Configuration](manual/server/lifecycle.md#quotas-intervals-and-listening-addresses)
+    [Configuration](../manual/server/lifecycle.md#quotas-intervals-and-listening-addresses)
     for properties, units, defaults, and validation rules.
     """
 
@@ -1458,7 +1458,7 @@ class Server(_NativeServer):
         Enables the standard `ServerConfiguration` methods with SecurityAdmin
         permissions and preserves the anonymous permission fallback. Configure
         session security modes and method authorization through `AccessControl`.
-        See [GDS PushManagement](manual/server/security.md#gds-pushmanagement)
+        See [GDS PushManagement](../manual/server/security.md#gds-pushmanagement)
         for access control, certificate storage and transaction lifecycle.
 
         Returns:
@@ -1568,7 +1568,7 @@ class Server(_NativeServer):
                 Anonymous and AuthenticatedUser roles; change them with
                 `server.ns.set_default_permissions(0, ...)`. The inherited
                 authorization hooks of a custom `AccessControl` apply the same
-                rules. See [Access Control & Roles](manual/server/security.md).
+                rules. See [Access Control & Roles](../manual/server/security.md).
 
         Raises:
             TypeError: `accessControl` is not an `o6.AccessControl` instance.
@@ -1773,8 +1773,8 @@ class Server(_NativeServer):
                 `None`; or a positional value targets something that is neither a
                 Method nor a Variable.
 
-        See [Implementing behaviour](manual/information-model-authoring/implementing-types.md) and
-        [Server callbacks](manual/server/callbacks.md).
+        See [Implementing behaviour](../manual/information-model-authoring/implementing-types.md) and
+        [Server callbacks](../manual/server/callbacks.md).
         """
         self._run_on_loop(
             partial(self._implement, target, implementation, call=call, read=read, write=write),
@@ -1856,7 +1856,7 @@ class Server(_NativeServer):
         `eventInstance`, then from the defaults. The stored `EventType` and
         `SourceNode` of the instance override the arguments, even when null.
         The instance is only read. See
-        [Events](manual/server/events.md#events).
+        [Events](../manual/server/events.md#events).
 
         Args:
             eventType: The event type, or `None` to infer it.
@@ -1868,7 +1868,7 @@ class Server(_NativeServer):
                 registered shortnames or process-wide namespace indexes
                 (`"/plant:BatchId"`), or a [`QualifiedName`][o6.QualifiedName].
                 A key that is likely a mistake warns once. See
-                [Event fields](manual/server/events.md#event-fields).
+                [Event fields](../manual/server/events.md#event-fields).
             eventInstance: An Object of `BaseEventType` or a subtype that
                 supplies field values. A node handle must belong to this
                 server. A NodeId is resolved on this server.
@@ -2217,7 +2217,7 @@ class Server(_NativeServer):
     def onLifecycleNotification(self) -> NotificationHandlers:
         """Registry of server-lifecycle notification handlers.
 
-        See [Lifecycle](manual/server/notification-handler.md#lifecycle).
+        See [Lifecycle](../manual/server/notification-handler.md#lifecycle).
         """
         return self._notification_categories[dispatch_key(NotificationType.LIFECYCLE_STARTED)]
 
@@ -2229,7 +2229,7 @@ class Server(_NativeServer):
     def onSecureChannelNotification(self) -> NotificationHandlers:
         """Registry of secure-channel opened/closed notification handlers.
 
-        See [Secure Channel](manual/server/notification-handler.md#secure-channel).
+        See [Secure Channel](../manual/server/notification-handler.md#secure-channel).
         """
         return self._notification_categories[dispatch_key(NotificationType.SECURECHANNEL_OPENED)]
 
@@ -2241,7 +2241,7 @@ class Server(_NativeServer):
     def onSessionNotification(self) -> NotificationHandlers:
         """Registry of session created/activated/deactivated/closed notification handlers.
 
-        See [Session](manual/server/notification-handler.md#session).
+        See [Session](../manual/server/notification-handler.md#session).
         """
         return self._notification_categories[dispatch_key(NotificationType.SESSION_CREATED)]
 
@@ -2255,7 +2255,7 @@ class Server(_NativeServer):
 
         Fires around every service request, so handlers here must be fast.
 
-        See [Service](manual/server/notification-handler.md#service).
+        See [Service](../manual/server/notification-handler.md#service).
         """
         return self._notification_categories[dispatch_key(NotificationType.SERVICE_BEGIN)]
 
@@ -2269,7 +2269,7 @@ class Server(_NativeServer):
 
         Covers created, modified, publishing mode, transferred and deleted.
 
-        See [Subscription](manual/server/notification-handler.md#subscription).
+        See [Subscription](../manual/server/notification-handler.md#subscription).
         """
         return self._notification_categories[dispatch_key(NotificationType.SUBSCRIPTION_CREATED)]
 
@@ -2283,7 +2283,7 @@ class Server(_NativeServer):
 
         Covers created, modified, monitoring mode changed and deleted.
 
-        See [MonitoredItem](manual/server/notification-handler.md#monitoreditem).
+        See [MonitoredItem](../manual/server/notification-handler.md#monitoreditem).
         """
         return self._notification_categories[dispatch_key(NotificationType.MONITOREDITEM_CREATED)]
 
@@ -2298,7 +2298,7 @@ class Server(_NativeServer):
         Separate from `onDiscoveryServerOnNetworkNotification`, with a
         different payload.
 
-        See [Discovery: RegisterServer](manual/server/notification-handler.md#discovery-registerserver).
+        See [Discovery: RegisterServer](../manual/server/notification-handler.md#discovery-registerserver).
         """
         return self._notification_categories[
             dispatch_key(NotificationType.DISCOVERY_REGISTERSERVER)
@@ -2315,7 +2315,7 @@ class Server(_NativeServer):
         Separate from `onDiscoveryRegisterServerNotification`, with a
         different payload.
 
-        See [Discovery: ServerOnNetwork](manual/server/notification-handler.md#discovery-serveronnetwork).
+        See [Discovery: ServerOnNetwork](../manual/server/notification-handler.md#discovery-serveronnetwork).
         """
         return self._notification_categories[
             dispatch_key(NotificationType.DISCOVERY_SERVERONNETWORK)
@@ -2333,7 +2333,7 @@ class Server(_NativeServer):
         `server.config.auditingEnabled` is `True`. `notification.auditEventType`
         names the standardized `AuditEventType` subtype.
 
-        See [Audit](manual/server/notification-handler.md#audit).
+        See [Audit](../manual/server/notification-handler.md#audit).
         """
         return self._notification_categories[dispatch_key(NotificationType.AUDIT)]
 
@@ -2354,7 +2354,7 @@ class Server(_NativeServer):
         with `acceptAllCertificates=True`, and without a certificate. Add a
         certificate to `trustList` to trust it.
 
-        See [Rejected certificates](manual/server/lifecycle.md#rejected-certificates).
+        See [Rejected certificates](../manual/server/lifecycle.md#rejected-certificates).
         """
         return self._call_native(self._rejected_certificates)
 
@@ -4150,8 +4150,10 @@ class Server(_NativeServer):
                 from target to value.
             value: The value for one target, or a list of equal length for a
                 list of targets. Omit it for a mapping. A list for a single
-                target is an array value. `None` writes a null value where the
-                target allows it. Omitting the value for a single target
+                target is an array value. An untyped empty array uses the
+                target's declared built-in element type when available.
+                `None` writes a null value where the target allows it.
+                Omitting the value for a single target
                 raises `ValueError`. A DataValue keeps its supported status and
                 timestamps; for attributes other than Value they are not
                 supported.

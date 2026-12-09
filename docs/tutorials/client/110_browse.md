@@ -78,17 +78,17 @@ for ref in refs:
 Output (abbreviated):
 
 ```
-Identification → ns=client1_ns1;i=1100 OBJECT
-Status         → ns=client1_ns1;i=1200 OBJECT
-Kettle         → ns=client1_ns1;i=1300 OBJECT
-Distillate     → ns=client1_ns1;i=1400 OBJECT
-Actuators      → ns=client1_ns1;i=1500 OBJECT
-Events         → ns=client1_ns1;i=1600 OBJECT
-Start          → ns=client1_ns1;i=2001 METHOD
-Shutdown       → ns=client1_ns1;i=2002 METHOD
+Identification → ns=remote_distillery;i=1100 OBJECT
+Status         → ns=remote_distillery;i=1200 OBJECT
+Kettle         → ns=remote_distillery;i=1300 OBJECT
+Distillate     → ns=remote_distillery;i=1400 OBJECT
+Actuators      → ns=remote_distillery;i=1500 OBJECT
+Events         → ns=remote_distillery;i=1600 OBJECT
+Start          → ns=remote_distillery;i=2001 METHOD
+Shutdown       → ns=remote_distillery;i=2002 METHOD
 ```
 
-Each `nodeId` is a local `ExpandedNodeId`. Its printed namespace is the shortname `o6` registered for `ns=1` on connect (`client1_ns1`). You can still address the node as `"ns=1;i=1100"` in `read` / `write` / `call`. See [Namespaces in o6](../../manual/sdk-fundamentals/namespace/namespace-mapping-in-o6.md#namespaces-and-nodeids).
+Each `nodeId` is a local `ExpandedNodeId`. Its printed namespace is the shortname `o6` registered for `ns=1` on connect (`remote_distillery`). You can still address the node as `"ns=1;i=1100"` in `read` / `write` / `call`. See [Namespaces in o6](../../manual/sdk-fundamentals/namespace/namespace-mapping-in-o6.md#namespaces-and-nodeids).
 
 The interactive browser uses the same call to list a node's child references.
 

@@ -35,14 +35,10 @@ an unchanged mapping snapshot is not rebuilt.
 `Client.connect()` runs the matching in this order:
 
 1. Open the SecureChannel and the Session.
-2. Register `ns=1`. The client reads the server's `ApplicationUri`
-   from a `GetEndpoints` call and registers it in the registry as
-   `<client.name>_ns1`, scoped to the client's endpoint URL. The
-   returned process-wide index is stored on the client as
-   `_application_namespace_index`.
-3. Read the server's `NamespaceArray` at `i=2255`. The result is a
-   list of URIs; `uris[0]` is always `http://opcfoundation.org/UA/`
-   and `uris[1]` is the application URI.
+2. Read the server's `NamespaceArray` at `i=2255`.
+3. Read the server's ApplicationUri from GetEndpoints on the first refresh of
+   the connection. Register the URI at index 1 with this ApplicationUri as its
+   scope. Both wire index 1 and the permanent process index address namespace 1.
 4. For each URI at `wire_index >= 2`, run the matching procedure
    described below. Build a candidate list per wire index and pick one.
 5. Build a *provisional* mapping, the best guess without version
@@ -64,50 +60,22 @@ For each `(wire_index, uri)` pair with `wire_index >= 2` and a non-empty
 
 ### 1. Filter the registry by URI and scope
 
-```python
-hits = [
-    hit
-    for hit in o6.ns.filter(uri=uri)
-    if hit.scope in (scope, o6.ns._GLOBAL_SCOPE)
-]
-```
-
-`o6.ns.filter(uri=..., scope=...)` combines its arguments with AND, so the
-client filters the scope in a second step. A hit is accepted when its scope is
-the client's own scope (`self._name`) or the global scope (`::global`). Any
-other scope is rejected.
-
-`o6.ns.filter` orders results by process-wide index, so the first hit is the
-lowest-indexed match.
+The client filters by URI for models registered under its own name or
+`::global`. Results are in process-index order. This lets a model loaded
+after an earlier connection take over from a discovered entry.
 
 ### 2. Auto-register on miss
 
-If `hits` is empty, no registration matches the URI in an eligible scope.
-The URI may already exist under another client or server scope. The client registers it
-under the client scope with a deterministic shortname:
-
-```python
-hits = [
-    o6.ns.register(
-        shortname=_remote_namespace_shortname(uri, scope),
-        uri=uri,
-        scope=scope,
-    )
-]
-```
-
-The shortname is the last non-empty URI path segment, snake-cased and
-prefixed with the client scope. On collision, a twelve-character SHA-256
-suffix of the URI is appended. The shortname is unique in the process and
-deterministic within that client scope: refreshing the same client reuses
-its registration. A second client has a different name and scope, so it
-registers its own identity even when connecting to the same server. Shared
-`::global` model registrations can be reused by both clients.
+When no model matches, the client creates or reuses an entry under the
+server's ApplicationUri. Its shortname starts with `remote_` followed by the
+last URI segment in snake case. If that shortname belongs to a different
+registration, a suffix disambiguates it. Clients that reach the same
+application through different endpoints share the registration.
 
 ### 3. Pick a candidate
 
 ```python
-selected[wire_index] = _select_namespace_candidate(hits, scope)
+selected[wire_index] = _select_namespace_candidate(hits, client_name)
 ```
 
 `_select_namespace_candidate` applies this priority order:
@@ -115,9 +83,8 @@ selected[wire_index] = _select_namespace_candidate(hits, scope)
 1. **Exact version match.** With a non-empty `server_version` argument, only
    candidates with `hit.version == server_version` are kept. Without one,
    this step is skipped and all `hits` are considered.
-2. **Scope preference.** A candidate whose `scope` equals the client's own
-   scope is preferred over `::global`. The comparison is
-   `(hit.scope == scope, ...)`, which sorts `True > False`.
+2. **Scope preference.** A model registered under the client's name takes
+   precedence over a global model.
 3. **Version key.** The candidate with the highest
    `_version_key(hit.version)` wins. The key splits the version string on
    digit/letter boundaries. Numeric segments sort as integers; alphabetic
@@ -133,7 +100,7 @@ If a wire index has more than one candidate, the chosen one might not match
 the version the server published. The client applies the provisional mapping
 and walks the server's `NamespaceMetadata` (the `NamespaceMetadataType` object
 under the Objects folder) to read `NamespaceVersion` for that wire index. It
-then re-runs `_select_namespace_candidate(hits, scope, server_version)`, this
+then re-runs `_select_namespace_candidate(hits, client_name, server_version)`, this
 time with an exact version to match.
 
 If the server is newer than every compiled version, the client uses the
@@ -156,10 +123,10 @@ From most to least specific:
 | --- | --- | --- |
 | 1 | Wire index fixed by server (`ns=0`, `ns=1`, `ns>=2`) | The URI list itself |
 | 2 | URI exact match against the registry | The registry |
-| 3 | Scope must be the client's scope or `::global` | The candidate set |
-| 4 | If URI is unknown, auto-register under client scope | The registry |
+| 3 | Scope must be the client's name or `::global` | The candidate set |
+| 4 | If URI is unknown, auto-register under the server ApplicationUri | The registry |
 | 5 | Version exact match against `NamespaceMetadata.NamespaceVersion` | The candidate set, when ambiguous |
-| 6 | Scope preference (client > `::global`) | The candidate set, ties |
+| 6 | Scope preference (client name > `::global`) | The candidate set, ties |
 | 7 | `_version_key(version)` (numeric-aware) | The candidate set, ties |
 | 8 | Process-wide index (lowest first) | The candidate set, final ties |
 
@@ -173,7 +140,7 @@ but expected for companion specifications with several published releases.
 
 - `ns=0` always maps to the `ns0` module, which is registered at
   import time and never has a per-client scope.
-- `ns=1` maps to the `<client.name>_ns1` registration that step 2 of
+- `ns=1` maps to the application namespace registration that step 3 of
   the wire-level flow installs, with the wire index `1` and the
   process index stored in `_application_namespace_index`.
 
@@ -189,11 +156,10 @@ together, and an unchanged snapshot is detected before any work is done.
 A connected server can add a namespace at runtime. The new URI appears in the
 server's `NamespaceArray`, and the client sees it on the next call. A URI
 with an eligible registration reuses an entry. Otherwise it gets a new
-client-scoped entry through auto-registration, and the snapshot is rebuilt.
+server-scoped entry through auto-registration, and the snapshot is rebuilt.
 
 The client never deletes a registry entry. A namespace registered for one
-server stays in the registry after disconnect. Reconnecting the same client
-can reuse it; a new client uses its own scope.
+server stays in the registry after disconnect. A new client to that application reuses it.
 
 ## Edge cases
 
@@ -212,15 +178,13 @@ can reuse it; a new client uses its own scope.
   `test_failed_namespace_snapshot_preserves_previous_mapping` in
   `tests/namespaces/test_declarations_and_mapping.py` covers this path.
 - **Two connected servers with the same URI but different application
-  URIs.** Each server has its own client, and each client its own `ns=1`
+  URIs.** Each application has its own `ns=1`
   registration. The shared URI resolves to one registration under the global
-  scope if one exists, or else to one registration per client scope. Wire
+  scope if one exists, or else to one registration per server ApplicationUri. Wire
   indices are server-local; the mapping is client-local.
 
 ## Where to look in the code
 
-- `Client._set_ns1_mapping` in `o6/client.py` — the `ns=1`
-  registration.
 - `Client.updateRemoteNamespaces` in `o6/client.py` — the procedure
   above, from reading `i=2255` to applying the final snapshot.
 - `_select_namespace_candidate`, `_version_key`, and
@@ -237,7 +201,7 @@ The priority order is tested in `tests/namespaces/test_client_mapping.py`:
 - `test_version_selection_prefers_exact_match` — step 5.
 - `test_version_selection_defaults_to_latest` — step 7.
 - `test_version_selection_prefers_client_scope` — step 6.
-- `test_remote_namespace_shortname_is_client_scoped` — step 4.
+- `test_remote_namespace_shortname_uses_uri_slug` — step 4.
 - `test_remote_namespace_shortname_disambiguates_collisions` — step 4.
 - `test_unknown_remote_namespace_is_registered_and_mapped` — step 4
   end-to-end against the test server.

@@ -455,7 +455,7 @@ def referencetype(
         accessRestrictions: AccessRestrictions of the node, as
             [`AccessRestrictionType`][o6.ns.ns0.datatypes.AccessRestrictionType]
             bits. The server enforces them for remote sessions; see
-            [Access restrictions](manual/server/security.md#access-restrictions).
+            [Access restrictions](../manual/server/security.md#access-restrictions).
         isAbstract: Declare the ReferenceType abstract. Only its subtypes can
             be used in references.
         symmetric: Declare the reference symmetric: it reads the same in both
@@ -467,7 +467,7 @@ def referencetype(
         TypeError: The decorated object is not a class, or the class has
             annotated fields.
 
-    See [`@o6.referencetype` — custom references](manual/information-model-authoring/references-and-instances.md#o6referencetype-custom-references).
+    See [`@o6.referencetype` — custom references](../manual/information-model-authoring/references-and-instances.md#o6referencetype-custom-references).
     """
     ns = _resolve_namespace(ns, nodeId)
 
@@ -580,7 +580,7 @@ def variabletype(
         accessRestrictions: AccessRestrictions of the node, as
             [`AccessRestrictionType`][o6.ns.ns0.datatypes.AccessRestrictionType]
             bits. The server enforces them for remote sessions; see
-            [Access restrictions](manual/server/security.md#access-restrictions).
+            [Access restrictions](../manual/server/security.md#access-restrictions).
         isAbstract: Declare the type abstract, so it cannot be instantiated.
         dataType: DataType of the value: an `o6` builtin type, a generated
             DataType class, or any NodeId-like value.
@@ -595,7 +595,7 @@ def variabletype(
         TypeError: The decorated object is not a class, or an entry of
             `interfaces` is not an InterfaceType.
 
-    See [`@o6.variabletype` — typed Variables](manual/information-model-authoring/object-variable-types.md#o6variabletype-typed-variables).
+    See [`@o6.variabletype` — typed Variables](../manual/information-model-authoring/object-variable-types.md#o6variabletype-typed-variables).
     """
     ns = _resolve_namespace(ns, nodeId)
 
@@ -715,7 +715,7 @@ def objecttype(
         accessRestrictions: AccessRestrictions of the node, as
             [`AccessRestrictionType`][o6.ns.ns0.datatypes.AccessRestrictionType]
             bits. The server enforces them for remote sessions; see
-            [Access restrictions](manual/server/security.md#access-restrictions).
+            [Access restrictions](../manual/server/security.md#access-restrictions).
         isAbstract: Declare the type abstract, so it cannot be instantiated.
         interfaces: OPC UA InterfaceTypes this type implements. They become
             `HasInterface` references and do not enter the Python MRO; their
@@ -725,7 +725,7 @@ def objecttype(
         TypeError: The decorated object is not a class, or an entry of
             `interfaces` is not an InterfaceType.
 
-    See [`@o6.objecttype` — typed Objects](manual/information-model-authoring/object-variable-types.md#o6objecttype-typed-objects).
+    See [`@o6.objecttype` — typed Objects](../manual/information-model-authoring/object-variable-types.md#o6objecttype-typed-objects).
     """
     ns = _resolve_namespace(ns, nodeId)
 
@@ -878,7 +878,7 @@ def call(
         accessRestrictions: AccessRestrictions of the Method node, as
             [`AccessRestrictionType`][o6.ns.ns0.datatypes.AccessRestrictionType]
             bits. The server enforces them for remote sessions; see
-            [Access restrictions](manual/server/security.md#access-restrictions).
+            [Access restrictions](../manual/server/security.md#access-restrictions).
 
     Raises:
         TypeError: A positional target is combined with declaration options;
@@ -886,7 +886,7 @@ def call(
             one class binds two Python methods to the same Method BrowseName;
             or the target matches no declared, inherited, or interface Method.
 
-    See [Server callbacks](manual/information-model-authoring/callback-binding.md#precedence) for the
+    See [Server callbacks](../manual/information-model-authoring/callback-binding.md#precedence) for the
     resolution order shared by `read`, `write`, and `call`.
     """
     if target is not None:
@@ -1016,7 +1016,7 @@ def view(
         accessRestrictions: AccessRestrictions of the node, as
             [`AccessRestrictionType`][o6.ns.ns0.datatypes.AccessRestrictionType]
             bits. The server enforces them for remote sessions; see
-            [Access restrictions](manual/server/security.md#access-restrictions).
+            [Access restrictions](../manual/server/security.md#access-restrictions).
         parent: Node or declaration that owns the View. Defaults to the standard
             `ViewsFolder` (`i=87`).
         referenceType: ReferenceType linking the View to its parent. Defaults to
@@ -1026,7 +1026,7 @@ def view(
             that carries a namespace.
         server: Server that should create the node. `None` forces a declaration.
 
-    See [Views](manual/information-model-authoring/references-and-instances.md#views).
+    See [Views](../manual/information-model-authoring/references-and-instances.md#views).
     """
     shortname = _resolve_namespace(ns, nodeId)
     actual_nodeid = nodeId or _new_nodeid(shortname)

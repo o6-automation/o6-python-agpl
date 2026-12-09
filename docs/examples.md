@@ -58,3 +58,4 @@ logs.
 | Topic | What it covers |
 |---|---|
 | [Local Discovery Server with mDNS](examples/advanced_applications-lds-server.md) | Running a Local Discovery Server with mDNS. |
+| [Minimal Reverse Connect](examples/advanced_applications-reverse_connect-server.md) | Letting the server connect to a listening client, then reading a value. |

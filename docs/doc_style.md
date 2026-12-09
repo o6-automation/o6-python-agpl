@@ -38,9 +38,12 @@ section it belongs in.
 - Write API docstrings in Google style (`Args:`, `Returns:`, `Raises:`). A
   docstring states the contract of one symbol. Workflows and explanations
   belong on manual or tutorial pages, which link to the reference.
-- Links in API docstrings are relative to `docs/`, because the build resolves
-  them from there. Use `manual/...` or `tutorials/...` for links to those
-  sections; `docs/check_links.py` reports a wrong prefix.
+- Links in API docstrings are relative to the generated reference page
+  `docs/api_reference/<name>.md` that renders the docstring, not to `docs/`.
+  Start them with `../`: `../manual/...`, `../tutorials/...` or `../home/...`.
+  A link written as `manual/...` builds without a warning but points one level
+  too shallow on the site. `tests/api/test_docstring_links.py` rejects that
+  form, and `docs/check_links.py` reports any link that does not resolve.
 
 ## Structure and style
 

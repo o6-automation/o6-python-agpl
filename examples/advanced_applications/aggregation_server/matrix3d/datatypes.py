@@ -30,14 +30,17 @@ else:
     _ObjectNode = object
     _VariableNode = object
 
-@o6.datatype(nodeId='ns=matrix3d;i=1001', browseName='MatrixRowType')
+
+@o6.datatype(nodeId="ns=matrix3d;i=1001", browseName="MatrixRowType")
 class MatrixRowType(ns0.datatypes.Structure):
     x: o6.Float
     y: o6.Float
     z: o6.Float
 
 
-@o6.datatype(nodeId='ns=matrix3d;i=1002', browseName='Matrix3dType', defaultEncodingId='ns=matrix3d;i=1003')
+@o6.datatype(
+    nodeId="ns=matrix3d;i=1002", browseName="Matrix3dType", defaultEncodingId="ns=matrix3d;i=1003"
+)
 class Matrix3dType(ns0.datatypes.Structure):
     rows: list[MatrixRowType]
 

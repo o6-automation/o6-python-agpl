@@ -405,13 +405,15 @@ class build_ext(_build_ext):
 
 setup(
     name="o6",
-    version="3.1.1",
+    version="3.1.2",
     ext_modules=[o6_core],
     cmdclass={
         "build_ext": build_ext,
         "build_open62541": build_open62541,
     },
-    packages=find_packages(exclude=["tests*", "build*", "deps*", "tools*"]),
+    packages=find_packages(
+        exclude=["tests*", "build*", "deps*", "tools*", "dev_docs*", "examples*"]
+    ),
     # Ship the PEP 561 marker and the namespace stubs with any setuptools
     package_data={"o6": ["py.typed"], "": ["*.pyi"]},
 )

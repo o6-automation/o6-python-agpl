@@ -104,7 +104,7 @@ def _emptyModel(client: Client) -> _InformationModel:
 def _unpackagedNamespaces(client: Client) -> set[str]:
     """The server namespace URIs the client maps to a registration without a package.
 
-    These are the client-scoped registrations of `updateRemoteNamespaces` and
+    These are the server-scoped registrations of `updateRemoteNamespaces` and
     of the server's namespace 1. A namespace mapped to a global registration,
     whether bundled or declared by the application, has its own declarations.
     """
@@ -281,6 +281,12 @@ class _DataTypeLoader:
             The registered Python classes, in registration order.
         """
         with REGISTRATION_LOCK:
+            # Another client to this server may have registered types since our
+            # decoder snapshot. See them before deciding which types to create.
+            client = cast(Any, self.client)
+            client._apply_namespace_snapshot(
+                client._namespace_snapshot_uris, list(client._namespace_snapshot)
+            )
             return self._load(failed, reported)
 
     def _load(self, failed: dict[NodeRef, str] | None, reported: set[NodeRef] | None) -> list[type]:
@@ -774,7 +780,10 @@ class _UnknownDataTypes:
                     item[key] = walk(element)
             elif isinstance(item, o6.DataValue):
                 if not isinstance(item.value, _PLAIN_VALUES):
-                    item.value = walk(item.value)
+                    # The DataValue caches its value, so it already sees in-place edits.
+                    value = walk(item.value)
+                    if value is not item.value:
+                        item.value = value
             else:
                 item, binary, xml = redecode(item)
                 unknown.extend(binary)

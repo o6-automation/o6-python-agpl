@@ -1,8 +1,8 @@
 # Listen to events
 
-An *event* is a discrete occurrence at a specific moment, such as a batch start, a batch end, a state transition or a client changing the setpoint. A value change says "the temperature moved from 20.0 to 20.1"; an event says "the still transitioned from `Filling` to `Heating`".
+An *event* is a discrete occurrence at a specific moment, such as a batch start, a batch end, a state transition or a client switching to manual mode. A value change says "the temperature moved from 20.0 to 20.1"; an event says "the still transitioned from `Filling` to `Heating`".
 
-`client.monitorEvent(...)` attaches an event filter to an *event notifier*, a node the server treats as a source of events. The standard `Server` object (`i=2253`) is the source for server-emitted events. The distillery's `DistillingSystem` (`ns=1;i=1000`) is a notifier too, because its `EventNotifier` attribute is set.
+`client.monitorEvent(...)` attaches an event filter to an *event notifier*, a node the server treats as a source of events. The standard `Server` object (`i=2253`) is the source for server-emitted events. A server makes other nodes notifiers by setting their `EventNotifier` attribute; the server built in [Events](../server/340_events.md) does this for `DistillingSystem` (`ns=1;i=1000`).
 
 This page covers:
 
@@ -11,10 +11,10 @@ This page covers:
 3. Filter events with the SQL-like string syntax.
 
 !!! info
-    This tutorial needs the [example server running](../setup.md) in the background. It assumes you know how to [create and connect](100_connect.md) a client, [browse](110_browse.md) the address space, [monitor data changes](200_monitor-datachange.md), and create separate [subscriptions](210_subscriptions.md). The NodeIds below belong to the example server's `DistillingSystem` object at `ns=1;i=1000`.
+    This tutorial assumes you know how to [create and connect](100_connect.md) a client, [browse](110_browse.md) the address space, [monitor data changes](200_monitor-datachange.md), and create separate [subscriptions](210_subscriptions.md). The NodeIds below belong to the distillery's `DistillingSystem` object at `ns=1;i=1000`.
 
-!!! tip "Getting an event on demand"
-    A batch takes a minute or two at the default `--sim-speed`, so a five-second `sleep` rarely catches a state transition. Writing `Status/Setpoint` (`ns=1;i=1204`) fires an event immediately at any point in the batch. The snippets below do this.
+!!! warning "The example server emits no events"
+    The [example server](../setup.md) publishes its event log as ordinary variables under `Events/`, not as OPC UA events. Against it, the snippets below subscribe successfully but the callbacks never run. The events, severities and the `/1:Cycle` and `/1:State` fields described on this page come from the server you build in the server tutorial [Events](../server/340_events.md). To watch the example server's event log, [monitor](200_monitor-datachange.md) `Events/LastEventMessage` (`ns=1;i=1603`) instead.
 
 ---
 
@@ -50,8 +50,7 @@ with Client("opc.tcp://localhost:4840") as client:
         callback=lambda fields: print("event:", fields),
     )
     print("item:", item, "  item.id:", item.id)
-    client.write("ns=1;i=1204", 87.0)   # fire an event immediately
-    time.sleep(2)
+    time.sleep(10)
 ```
 
 ---
@@ -92,8 +91,7 @@ def on_event(fields):
 
 with Client("opc.tcp://localhost:4840") as client:
     client.monitorEvent("i=2253", callback=on_event)
-    client.write("ns=1;i=1204", 87.5)
-    time.sleep(2)
+    time.sleep(10)
 ```
 
 ---
@@ -110,7 +108,7 @@ item = client.monitorEvent(
 )
 ```
 
-The string supports the comparison operators `=`, `!=`, `<`, `<=`, `>` and `>=` on any event field. The parser turns the string into an `EventFilter` object. The server applies the filter and drops non-matching events before they reach the client. The distillery emits severity `500` at a batch boundary (`Filling`, `Idle`), `400` for a client write and `200` for the steps in between. `WHERE /Severity >= 400` skips the routine ones.
+The string supports the comparison operators `=`, `!=`, `<`, `<=`, `>` and `>=` on any event field. The parser turns the string into an `EventFilter` object. The server applies the filter and drops non-matching events before they reach the client. The distillery emits severity `500` at a batch boundary (`Filling`, `Idle`), `400` for a client switching to manual mode and `200` for the steps in between. `WHERE /Severity >= 400` skips the routine ones.
 
 For full control over the `EventFilter` (select clauses that aren't simple field paths, or `whereClause` trees the string grammar can't express), create the object with `EventFilter.parse(...)` and adjust it:
 
@@ -157,8 +155,7 @@ with Client("opc.tcp://localhost:4840") as client:
             "ns=1;i=1000",
             callback=lambda f: print("event:", f.get("/Message")),
         )
-    client.write("ns=1;i=1204", 88.0)   # fire an event immediately
-    time.sleep(2)
+    time.sleep(10)
 ```
 
 ---

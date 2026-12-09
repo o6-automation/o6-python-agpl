@@ -32,8 +32,6 @@ typedef struct {
     int owns_loop; // Whether the client owns the Python asyncio loop
     PyObject *connectFuture; // While a connect is ongoing
     UA_UInt64 connectPollId; // Timer that completes a noSession connect, or 0
-    UA_UInt64 connectTimeoutId; // Timer that ends a connect after config.timeout, or 0
-    bool connectTimedOut; // The connect timed out; fail it once the channel is closed
     PyObject *disconnectFuture; // While a disconnect is ongoing
     PyObject *callbackDict; // {callbackId: pyCallable} for timed/repeated callbacks
     PyObject *globalNotificationCallback;     // optional Python callable for all notifications

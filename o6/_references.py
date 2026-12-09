@@ -97,7 +97,7 @@ def reference(
             with the two-argument form, or a Method is attached with
             `o6.hasProperty`.
 
-    See [Type child relationships](manual/information-model-authoring/object-variable-types.md#children).
+    See [Type child relationships](../manual/information-model-authoring/object-variable-types.md#children).
     """
     if object is not UNSET:
         target = object
@@ -217,7 +217,7 @@ def hasProperty(instance: _T | None, /) -> Any:
     target instance. On a generated enumeration, this also keeps the linked
     node out of Python's enum member table.
 
-    See [Type child relationships](manual/information-model-authoring/object-variable-types.md#children).
+    See [Type child relationships](../manual/information-model-authoring/object-variable-types.md#children).
     """
     return reference(instance, _HAS_PROPERTY)
 
@@ -238,7 +238,7 @@ def hasComponent(instance: _T | None, /) -> Any:
     subtypes. Pass `None` to declare the relationship without a target
     instance.
 
-    See [Type child relationships](manual/information-model-authoring/object-variable-types.md#children).
+    See [Type child relationships](../manual/information-model-authoring/object-variable-types.md#children).
     """
     return reference(instance, _HAS_COMPONENT)
 
@@ -249,7 +249,7 @@ def hasEncoding(subject: _T, object: Any = UNSET, /) -> _T:
     With one argument, attaches the declaration to its containing type. With
     two, links the DataType `subject` to the encoding node `object`.
 
-    See [Type child relationships](manual/information-model-authoring/object-variable-types.md#children).
+    See [Type child relationships](../manual/information-model-authoring/object-variable-types.md#children).
     """
     return (
         cast(_T, reference(subject, "i=38"))
@@ -268,7 +268,7 @@ def organizes(instance: _T | None, /) -> Any:
     The non-type hierarchy used for folders and free-standing instances. Pass
     `None` to declare the relationship without a target instance.
 
-    See [Type child relationships](manual/information-model-authoring/object-variable-types.md#children).
+    See [Type child relationships](../manual/information-model-authoring/object-variable-types.md#children).
     """
     return _forward("i=35", instance)
 
@@ -279,7 +279,7 @@ def hasEventSource(instance: _T | None, /) -> Any:
     Marks the target as an event source of the declaring node. Pass `None` to
     declare the relationship without a target instance.
 
-    See [Type child relationships](manual/information-model-authoring/object-variable-types.md#children).
+    See [Type child relationships](../manual/information-model-authoring/object-variable-types.md#children).
     """
     return _forward("i=36", instance)
 
@@ -290,7 +290,7 @@ def generatesEvent(instance: _T | None, /) -> Any:
     The target is the EventType, not an instance. Pass `None` to declare the
     relationship without a target.
 
-    See [Type child relationships](manual/information-model-authoring/object-variable-types.md#children).
+    See [Type child relationships](../manual/information-model-authoring/object-variable-types.md#children).
     """
     return _forward("i=41", instance)
 
@@ -302,7 +302,7 @@ def hasNotifier(instance: _T | None, /) -> Any:
     forward events. Pass `None` to declare the relationship without a target
     instance.
 
-    See [Type child relationships](manual/information-model-authoring/object-variable-types.md#children).
+    See [Type child relationships](../manual/information-model-authoring/object-variable-types.md#children).
     """
     return _forward("i=48", instance)
 
@@ -314,7 +314,7 @@ def hasOrderedComponent(instance: _T | None, /) -> Any:
     `IOrderedObjectType`. Pass `None` to declare the relationship without a
     target instance.
 
-    See [Type child relationships](manual/information-model-authoring/object-variable-types.md#children).
+    See [Type child relationships](../manual/information-model-authoring/object-variable-types.md#children).
     """
     return _forward("i=49", instance)
 
@@ -325,7 +325,7 @@ def hasCondition(instance: _T | None, /) -> Any:
     Links a node to the ConditionType or Condition instance that reports on it.
     Pass `None` to declare the relationship without a target.
 
-    See [Type child relationships](manual/information-model-authoring/object-variable-types.md#children).
+    See [Type child relationships](../manual/information-model-authoring/object-variable-types.md#children).
     """
     return _forward("i=9006", instance)
 
@@ -337,7 +337,7 @@ def hasInterface(instance: _T | None, /) -> Any:
     argument of `o6.objecttype` or `o6.variabletype`. Use this helper to declare
     the reference as an ordinary child instead.
 
-    See [Type interfaces](manual/information-model-authoring/object-variable-types.md#type-interfaces).
+    See [Type interfaces](../manual/information-model-authoring/object-variable-types.md#type-interfaces).
     """
     return _forward("i=17603", instance)
 
@@ -348,7 +348,7 @@ def hasAddIn(instance: _T | None, /) -> Any:
     The DI-style hierarchy for optional add-in components. Pass `None` to
     declare the relationship without a target instance.
 
-    See [Type child relationships](manual/information-model-authoring/object-variable-types.md#children).
+    See [Type child relationships](../manual/information-model-authoring/object-variable-types.md#children).
     """
     return _forward("i=17604", instance)
 

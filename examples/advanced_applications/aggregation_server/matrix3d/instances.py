@@ -31,7 +31,7 @@ else:
     _ObjectNode = object
     _VariableNode = object
 
-ns0.objtypes.DataTypeEncodingType(nodeId='ns=matrix3d;i=1003', browseName='Default Binary')
+ns0.objtypes.DataTypeEncodingType(nodeId="ns=matrix3d;i=1003", browseName="Default Binary")
 
 
 del Any, TYPE_CHECKING, uuid, o6, ns0, matrix3d_datypes

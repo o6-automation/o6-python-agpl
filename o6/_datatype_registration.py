@@ -339,7 +339,7 @@ def field(
         arrayDimensions: ArrayDimensions of the field.
         maxStringLength: Length hint for a `String` or `ByteString` field.
 
-    See [Field metadata with `o6.field`](manual/information-model-authoring/datatypes.md#field-metadata-with-o6field).
+    See [Field metadata with `o6.field`](../manual/information-model-authoring/datatypes.md#field-metadata-with-o6field).
     """
     return FieldSpec(
         name=name,
@@ -733,7 +733,7 @@ def datatype(
         accessRestrictions: AccessRestrictions of the node, as
             [`AccessRestrictionType`][o6.ns.ns0.datatypes.AccessRestrictionType]
             bits. The server enforces them for remote sessions; see
-            [Access restrictions](manual/server/security.md#access-restrictions).
+            [Access restrictions](../manual/server/security.md#access-restrictions).
         isAbstract: Declare the structure abstract. It keeps a complete
             `DataTypeDefinition` but cannot be instantiated. A field annotated
             with it is encoded as an `ExtensionObject` and can carry any
@@ -753,7 +753,7 @@ def datatype(
             [`o6.optionsetbit`][o6.optionsetbit] accessor without carrying the
             `Value` and `ValidBits` members it reads.
 
-    See [`@o6.datatype` — structures](manual/information-model-authoring/datatypes.md#o6datatype-structures).
+    See [`@o6.datatype` — structures](../manual/information-model-authoring/datatypes.md#o6datatype-structures).
     """
     ns = _resolve_namespace(ns, nodeId)
 
@@ -1620,7 +1620,7 @@ def enumtype(
         accessRestrictions: AccessRestrictions of the node, as
             [`AccessRestrictionType`][o6.ns.ns0.datatypes.AccessRestrictionType]
             bits. The server enforces them for remote sessions; see
-            [Access restrictions](manual/server/security.md#access-restrictions).
+            [Access restrictions](../manual/server/security.md#access-restrictions).
         isAbstract: Declare the enumeration abstract, without members or wire
             representation.
 
@@ -1629,7 +1629,7 @@ def enumtype(
             has no members, two members share a numeric value, or a member is
             declared with [`o6.bitmask`][o6.bitmask].
 
-    See [`@o6.enumtype` — enumerations](manual/information-model-authoring/datatypes.md#o6enumtype-enumerations).
+    See [`@o6.enumtype` — enumerations](../manual/information-model-authoring/datatypes.md#o6enumtype-enumerations).
     """
     ns = _resolve_namespace(ns, nodeId)
 
@@ -1861,7 +1861,7 @@ def optionsettype(
         accessRestrictions: AccessRestrictions of the node, as
             [`AccessRestrictionType`][o6.ns.ns0.datatypes.AccessRestrictionType]
             bits. The server enforces them for remote sessions; see
-            [Access restrictions](manual/server/security.md#access-restrictions).
+            [Access restrictions](../manual/server/security.md#access-restrictions).
 
     Raises:
         TypeError: The decorated object is not a class; `base` is missing or is
@@ -1871,7 +1871,7 @@ def optionsettype(
             declared with `o6.bitmask` (a bare integer, a numpy scalar, or
             [`o6.enumfield`][o6.enumfield]).
 
-    See [`@o6.optionsettype` — option sets](manual/information-model-authoring/datatypes.md#o6optionsettype-option-sets).
+    See [`@o6.optionsettype` — option sets](../manual/information-model-authoring/datatypes.md#o6optionsettype-option-sets).
     """
     ns = _resolve_namespace(ns, nodeId)
 

@@ -130,7 +130,7 @@ are described in [Namespaces and NodeIds](namespace-mapping-in-o6.md#namespaces-
 
 ### Unknown namespaces and structured values
 
-An unknown namespace URI is registered automatically under the client's scope.
+An unknown namespace URI is registered automatically under the server's ApplicationUri.
 It receives a process index and a namespace module containing identity
 metadata. NodeIds and BrowseNames returned by the client use that registration;
 they do not remain unmapped server-local numbers. You can browse and work with
@@ -153,6 +153,10 @@ with o6.Client("opc.tcp://localhost:4840") as client:
     order = client.read("nsu=http://example.org/workorder/;s=WorkOrder")
     print(order)  # o6.workorder.WorkOrderType(id='A1', amount=7)
 ```
+
+DataTypes discovered for a server application stay registered. A new client
+to that application can decode those types on connection, including when
+on-demand loading is disabled.
 
 On-demand decoding applies to `read()`, node values, `call()` outputs and
 `historyRead()`. It also applies to values nested in arrays, in Variants and
@@ -408,8 +412,8 @@ To declare a new namespace, see
 
 A model's registered `shortname` is its attribute name in `o6.ns.di`,
 `o6.ns.machinery`, or `o6.ns.custom`, and can be used in NodeId strings without
-server-assigned indices. Automatically generated client shortnames belong to
-that client; persist the URI and node identifier instead of those names.
+server-assigned indices. Clients to the same server application share the generated
+shortname. Persist the namespace URI and node identifier across processes.
 
 A `NodeId` accepts a registered shortname in its `ns=…` form. The `nsu=…`
 form takes a full namespace URI, optionally qualified by scope and

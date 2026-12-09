@@ -87,60 +87,74 @@ with Client("opc.tcp://localhost:4840") as client:
 
 ## Write one or several variables
 
-`client.write(target, value)` replaces the `Value` attribute of a node. On the distilling server only `Status.Operating` (`ns=1;i=1203`) and `Status.Setpoint` (`ns=1;i=1204`) are writable; everything under `Kettle`, `Distillate`, `Actuators` and `Events` is read-only. `AccessLevel` shows this:
+`client.write(target, value)` replaces the `Value` attribute of a node. On the distilling server a client may write `Status.ManualControl` (`ns=1;i=1205`), `Status.SimulationSpeed` (`ns=1;i=1206`) and the three actuators under `Actuators` (`ns=1;i=1501` to `ns=1;i=1503`). Everything else is read-only. `AccessLevel` shows this. The variables live in the sub-objects, so browse `Status` and `Actuators`:
 
 ```python
-import o6
 from o6 import AttributeId, Client
 from o6.ns.ns0.datatypes import NodeClass
 
 with Client("opc.tcp://localhost:4840") as client:
-    writable = client.browse(
-        "ns=1;i=1000",
-        nodeClassMask=NodeClass.VARIABLE,
-    )
-    for ref in writable:
-        access = client.read(ref.nodeId, attr=AttributeId.ACCESS_LEVEL)
-        # bit 1 of AccessLevel = "writable"
-        if access & 2:
-            print(ref.browseName.name, "→", o6.NodeId(f"nsu={ref.nodeId.ns.uri};{ref.nodeId.id}"))
+    for parent in ("ns=1;i=1200", "ns=1;i=1500"):   # Status, Actuators
+        for ref in client.browse(parent, nodeClassMask=NodeClass.VARIABLE):
+            access = client.read(ref.nodeId, attr=AttributeId.ACCESS_LEVEL)
+            # bit 1 of AccessLevel = "writable"
+            if access & 2:
+                print(ref.browseName.name)
 ```
 
-To pause the still, write `False` to `Operating`:
+```title="Output"
+ManualControl
+SimulationSpeed
+FillValve
+DrainValve
+Heater
+```
+
+To run the simulation five times faster, write `5.0` to `SimulationSpeed`:
 
 ```python
-client.write("ns=1;i=1203", False)
+client.write("ns=1;i=1206", 5.0)
 ```
 
-To write several variables in one round-trip, pass a list of NodeIds and a list of values of the same length and order. The result is a list with one `StatusCode` per write:
+To write several variables in one round-trip, pass a list of NodeIds and a list of values of the same length and order. The result is a list with one `StatusCode` per write. This call switches to manual mode and turns the heater on:
 
 ```python
 statuses = client.write(
-        ["ns=1;i=1203", "ns=1;i=1204"],
-        [True, 90.0],
+        ["ns=1;i=1205", "ns=1;i=1503"],
+        [True, True],
     )
 ```
 
-A `StatusCode` other than `Good` means that write failed. The other writes in the call still happen, and `client.write` does not raise.
+A `StatusCode` other than `Good` means that write failed. The other writes in the call still happen, and `client.write` does not raise. Writing a read-only variable such as `Status.Setpoint` (`ns=1;i=1204`) returns `StatusCode.BAD_NOT_WRITABLE`.
+
+The server reads client writes in its update loop, ten times a second. It overwrites a value the simulation does not accept, such as a `SimulationSpeed` outside `0.1` to `100` or an actuator write while `ManualControl` is `False`, with the simulation's value. A read right after such a write returns the old value.
 
 !!! info
-    `client.write` also accepts a mapping, such as `client.write({"ns=1;i=1204": 90.0})`, for targets computed at runtime.
+    `client.write` also accepts a mapping, such as `client.write({"ns=1;i=1206": 5.0})`, for targets computed at runtime.
 
 #### Putting it all together
 
 ```python
+import time
 from o6 import Client
 
 with Client("opc.tcp://localhost:4840") as client:
     # Single write
-    client.write("ns=1;i=1203", False)
+    client.write("ns=1;i=1206", 5.0)
 
     # Or batch them in a single round-trip
     statuses = client.write(
-        ["ns=1;i=1203", "ns=1;i=1204"],
-        [True, 90.0],
+        ["ns=1;i=1205", "ns=1;i=1503"],
+        [True, True],
     )
     print(statuses)
+
+    # A read-only variable refuses the write
+    print(client.write("ns=1;i=1204", 90.0))   # BAD_NOT_WRITABLE
+
+    # Hand control back to the batch sequence at normal speed
+    time.sleep(1)
+    client.write(["ns=1;i=1205", "ns=1;i=1206"], [False, 1.0])
 ```
 
 ---
@@ -223,10 +237,10 @@ with Client("opc.tcp://localhost:4840") as client:
 
     # The distillery server only allows `Value` writes; non-Value
     # attribute writes return BAD_USER_ACCESS_DENIED. The call
-    # shape is correct — switch to a Value write (no `attr=`) for
-    # an example that actually succeeds end-to-end:
-    status = client.write("ns=1;i=1204", 90.0)   # writes the Value attribute
-    print("setpoint write:", status)             # GOOD
+    # shape is correct — switch to a Value write (no `attr=`) on a
+    # writable variable for an example that succeeds end-to-end:
+    status = client.write("ns=1;i=1206", 1.0)    # SimulationSpeed's Value attribute
+    print("speed write:", status)                # GOOD
 ```
 
 ---

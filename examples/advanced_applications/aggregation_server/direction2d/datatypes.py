@@ -30,7 +30,12 @@ else:
     _ObjectNode = object
     _VariableNode = object
 
-@o6.datatype(nodeId='ns=direction2d;i=1001', browseName='Direction2DType', defaultEncodingId='ns=direction2d;i=1002')
+
+@o6.datatype(
+    nodeId="ns=direction2d;i=1001",
+    browseName="Direction2DType",
+    defaultEncodingId="ns=direction2d;i=1002",
+)
 class Direction2DType(ns0.datatypes.Structure):
     x: o6.Float
     y: o6.Float

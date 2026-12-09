@@ -124,8 +124,16 @@ Symbols re-exported at the top level are listed under their canonical module and
 ## `o6.ns.ns0.datatypes`
 
 - [`AccessLevelType`](accessleveltype.md) — `o6.ns.ns0.datatypes.AccessLevelType` (class or type)
+- [`AccessRestrictionType`](accessrestrictiontype.md) — `o6.ns.ns0.datatypes.AccessRestrictionType` (class or type)
+- [`ApplicationDescription`](applicationdescription.md) — `o6.ns.ns0.datatypes.ApplicationDescription` (class or type)
 - [`AttributeWriteMask`](attributewritemask.md) — `o6.ns.ns0.datatypes.AttributeWriteMask` (class or type)
+- [`DataChangeFilter`](datachangefilter.md) — `o6.ns.ns0.datatypes.DataChangeFilter` (class or type)
+- [`EndpointDescription`](endpointdescription.md) — `o6.ns.ns0.datatypes.EndpointDescription` (class or type)
 - [`PermissionType`](permissiontype.md) — `o6.ns.ns0.datatypes.PermissionType` (class or type)
+- [`ReadValueId`](readvalueid.md) — `o6.ns.ns0.datatypes.ReadValueId` (class or type)
+- [`ServerOnNetwork`](serveronnetwork.md) — `o6.ns.ns0.datatypes.ServerOnNetwork` (class or type)
+- [`StructureType`](structuretype.md) — `o6.ns.ns0.datatypes.StructureType` (class or type)
+- [`UserTokenPolicy`](usertokenpolicy.md) — `o6.ns.ns0.datatypes.UserTokenPolicy` (class or type)
 ## `o6.pubsub`
 
 - [`Offset`](offset.md) — `o6.pubsub.Offset` (class or type)

@@ -31,6 +31,10 @@ can be returned alone. A non-Bad status must be followed by exactly the declared
 number of outputs. Keep application state on `node` or in a closure; Methods
 have no callback context or registration context.
 
+A call that omits trailing
+[optional inputs](../client/read-write-call.md#optional-inputs) passes only the
+supplied inputs. Give those parameters Python defaults.
+
 Method callbacks can be synchronous or `async def`, with the same positional
 arguments and result tuples.
 

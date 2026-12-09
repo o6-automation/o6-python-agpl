@@ -1,6 +1,6 @@
 # Variables with sources
 
-A passive Variable stores its value, returns it on read, and replaces it on any write whose DataType matches. So far `Operating` and `Setpoint` are passive. The distillery's `Kettle.Temperature`, `Kettle.Level`, `Distillate.Level`, `Actuators.Heater`, `Actuators.FillValve` and `Actuators.DrainValve` work the other way: the server owns the value and publishes it from a simulation in the server process, never from incoming writes. `Setpoint`, `Operating` and any other value that drives server state need server-side logic on write.
+A passive Variable stores its value, returns it on read, and replaces it on any write whose DataType matches. So far `Operating` and `Setpoint` are passive. The distillery's `Kettle.Temperature`, `Kettle.Level` and `Distillate.Level` work the other way: the server owns the value and publishes it from a simulation in the server process, never from incoming writes. `Setpoint`, `Operating` and any other value that drives server state need server-side logic on write.
 
 This page installs `read=` and `write=` callbacks on existing Variables with `Server.implement(...)`, the Variable counterpart of [Method implementations](310_method-implementations.md). It starts with a read callback on the imperative `Kettle/Temperature` from [Add a hierarchy](105_add-hierarchy.md), so that every read returns the current simulation state held in a Python object.
 

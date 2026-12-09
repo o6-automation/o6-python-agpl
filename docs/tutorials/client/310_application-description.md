@@ -20,7 +20,7 @@ The server publishes an `ApplicationDescription` for every endpoint. `client.fin
 client.connect(noSession=True)
 servers = client.findServers("opc.tcp://localhost:4840")
 for srv in servers:
-    print(srv.applicationUri)              # e.g. urn:o6-Python.unconfigured.application
+    print(srv.applicationUri)              # urn:o6:distillery
     print(srv.applicationName.text)        # e.g. "o6-python Server"
     print(srv.productUri)                  # e.g. https://o6-automation.com/o6-python
     print(srv.applicationType.name)        # "SERVER" / "CLIENT" / "CLIENT_AND_SERVER"

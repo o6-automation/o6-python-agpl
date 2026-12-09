@@ -1,6 +1,6 @@
 # Access control — roles
 
-So far, anyone who can reach `opc.tcp://localhost:4840` can browse the distillery, read the kettle values, write `Setpoint` and call `Shutdown`. On a real network the server needs role-based access control, for example "the control plane can write and the HMI dashboard can only read".
+So far, anyone who can reach `opc.tcp://localhost:4840` can browse the distillery, read the kettle values, change `SimulationSpeed` and call `Shutdown`. On a real network the server needs role-based access control, for example "the control plane can write and the HMI dashboard can only read".
 
 This page defines roles, grants permissions to nodes by role and uses the well-known roles that ship with `o6`. At the end, an HMI dashboard session can browse and read but not write, and a control-plane session can do everything. [Access control — authentication](410_access-control-auth.md) covers how sessions get their roles.
 

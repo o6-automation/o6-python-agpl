@@ -78,6 +78,7 @@ INFLUX_BUCKET = "history"
 # `BadHistoryOperationUnsupported` on its own, without ever reaching Python.
 # END MD
 
+
 # BEGIN CODE
 class InfluxHistoryBackend(o6.HistoryBackend):
     """Records history into InfluxDB instead of o6's in-memory ring.
@@ -108,6 +109,7 @@ class InfluxHistoryBackend(o6.HistoryBackend):
     def close(self) -> None:
         """Release the InfluxDB client. Call once, after `server.stop()`."""
         self._client.close()
+
     # END CODE
 
     # BEGIN MD
@@ -173,7 +175,9 @@ class InfluxHistoryBackend(o6.HistoryBackend):
             # or [now(), now()) is the same empty range _fluxRange exists to
             # avoid, hence the None guards.
             if start is not None:
-                values = self._queryValues(nodeId, "1970-01-01T00:00:00Z", fluxStart, last=True) + values
+                values = (
+                    self._queryValues(nodeId, "1970-01-01T00:00:00Z", fluxStart, last=True) + values
+                )
             if end is not None:
                 values = values + self._queryValues(nodeId, fluxStop, "now()", first=True)
 
@@ -185,8 +189,15 @@ class InfluxHistoryBackend(o6.HistoryBackend):
     def timestampsToReturnSupported(self, nodeId, timestampsToReturn) -> bool:
         return True  # every InfluxDB point carries its own _time
 
-    def _queryValues(self, nodeId: "o6.NodeId", fluxStart: str, fluxStop: str,
-                     *, first: bool = False, last: bool = False) -> list:
+    def _queryValues(
+        self,
+        nodeId: "o6.NodeId",
+        fluxStart: str,
+        fluxStop: str,
+        *,
+        first: bool = False,
+        last: bool = False,
+    ) -> list:
         selector = "|> first()" if first else "|> last()" if last else ""
         flux = f"""
         from(bucket: "{self._bucket}")
@@ -206,6 +217,7 @@ class InfluxHistoryBackend(o6.HistoryBackend):
                 dv.sourceTimestamp = o6.DateTime(record.get_time())
                 values.append(dv)
         return values
+
     # END CODE
 
     # BEGIN MD
@@ -233,6 +245,7 @@ class InfluxHistoryBackend(o6.HistoryBackend):
             bucket=self._bucket,
             org=self._org,
         )
+
     # END CODE
 
 
@@ -241,6 +254,7 @@ class InfluxHistoryBackend(o6.HistoryBackend):
 # `HistoryBackend` contract — factored out because `getHistoryData` and
 # `removeDataValue` both need the same range-widening fix.
 # END MD
+
 
 # BEGIN CODE
 def _scalar(value):

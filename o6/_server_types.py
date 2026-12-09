@@ -701,7 +701,7 @@ def read(fn: _F | str) -> _F | Callable[[_F], _F]:
     Object on that concrete Variable. The callback receives `range`, `session`,
     and `includeSourceTimestamp` as keyword arguments.
 
-    See [Server callbacks](manual/information-model-authoring/callback-binding.md#precedence) for the
+    See [Server callbacks](../manual/information-model-authoring/callback-binding.md#precedence) for the
     resolution order shared by `read`, `write`, and `call`.
     """
     if isinstance(fn, str):
@@ -729,7 +729,7 @@ def write(fn: _F | str) -> _F | Callable[[_F], _F]:
     Object on that concrete Variable. The callback receives the requested
     [`DataValue`][o6.DataValue] plus `range` and `session` keyword arguments.
 
-    See [Server callbacks](manual/information-model-authoring/callback-binding.md#precedence) for the
+    See [Server callbacks](../manual/information-model-authoring/callback-binding.md#precedence) for the
     resolution order shared by `read`, `write`, and `call`.
     """
     if isinstance(fn, str):

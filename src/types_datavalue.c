@@ -414,7 +414,77 @@ pyUADataValue_get_has_metadata(PyObject *self, void *closure) {
                           dv->hasServerPicoseconds);
 }
 
+bool
+pyUADataValue_needsArrayType(PyObject *self) {
+    /* A received DataValue can still hold its native typed Variant. Reading
+     * its Python value here would discard that type for empty object arrays. */
+    PyObject *value = ((PyUADataValue*)self)->value;
+    if(!value || !PySequence_Check(value) || PyUnicode_Check(value) || PyBytes_Check(value))
+        return false;
+    Py_INCREF(value);
+    bool empty;
+    if(PyArray_Check(value)) {
+        PyArrayObject *arr = (PyArrayObject*)value;
+        empty = PyArray_TYPE(arr) == NPY_OBJECT && PyArray_SIZE(arr) == 0;
+    } else {
+        Py_ssize_t len = PySequence_Size(value);
+        if(len < 0)
+            PyErr_Clear();
+        empty = len == 0;
+    }
+    if(empty)
+        empty = !PyObject_HasAttrString(value, "__o6_element_type__");
+    empty = empty && value == ((PyUADataValue*)self)->value;
+    Py_DECREF(value);
+    return empty;
+}
+
+const UA_DataType *
+builtinWriteArrayType(const UA_NodeId *dataType) {
+    const UA_DataType *type = UA_findDataType(dataType);
+    if(!type || type->typeKind > UA_DATATYPEKIND_DIAGNOSTICINFO ||
+       type->typeKind == UA_DATATYPEKIND_VARIANT ||
+       type->typeKind == UA_DATATYPEKIND_EXTENSIONOBJECT)
+        return NULL;
+    return type;
+}
+
+static PyObject *
+pyUADataValue_get_needs_array_type(PyObject *self, void *closure) {
+    return PyBool_FromLong(pyUADataValue_needsArrayType(self));
+}
+
+static PyObject *
+pyUADataValue_with_array_type(PyObject *self, PyObject *dataType) {
+    if(Py_TYPE(dataType) != pyUANodeId) {
+        PyErr_SetString(PyExc_TypeError, "Expected a DataType NodeId");
+        return NULL;
+    }
+    const UA_DataType *type = builtinWriteArrayType(&((PyUABuiltin*)dataType)->nodeId);
+    /* The caller can change the payload while the remote Read is pending. */
+    if(!type || !pyUADataValue_needsArrayType(self))
+        return Py_NewRef(self);
+    PyUADataValue *copy = (PyUADataValue*)pyUADataValue->tp_alloc(pyUADataValue, 0);
+    if(!copy)
+        return NULL;
+    if(!PY2UA_datavalue(self, &copy->dv, NULL, NULL)) {
+        Py_DECREF(copy);
+        return NULL;
+    }
+    if(copy->dv.value.data == UA_EMPTY_ARRAY_SENTINEL &&
+       copy->dv.value.type == &UA_TYPES[UA_TYPES_EXTENSIONOBJECT])
+        copy->dv.value.type = type;
+    return (PyObject*)copy;
+}
+
+PyMethodDef pyUADataValue_methods[] = {
+    {"__deepcopy__", (PyCFunction)pyUA_deepcopy, METH_O, NULL},
+    {"_with_array_type", pyUADataValue_with_array_type, METH_O, NULL},
+    {NULL}
+};
+
 PyGetSetDef pyUADataValue_getsets[] = {
+    {"_needs_array_type", pyUADataValue_get_needs_array_type, NULL, NULL, NULL},
     {"_has_metadata", pyUADataValue_get_has_metadata, NULL,
      "Whether status or timestamp fields are explicitly present", NULL},
     {"value", pyUADataValue_get_value, pyUADataValue_set_value, "The value as a Variant", NULL},

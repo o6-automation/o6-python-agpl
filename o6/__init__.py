@@ -52,7 +52,7 @@ from .common import (
 # Package metadata
 # =============================================================================
 
-__version__ = "3.1.1"
+__version__ = "3.1.2"
 __author__ = "o6 Automation GmbH"
 __email__ = "contact@o6-automation.com"
 
@@ -116,7 +116,7 @@ if TYPE_CHECKING:
         is the OPC UA epoch, not the current time. `int(value)` returns the tick
         count.
 
-        See [DateTime](manual/sdk-fundamentals/builtin/primitive-types.md#datetime)
+        See [DateTime](../manual/sdk-fundamentals/builtin/primitive-types.md#datetime)
         for conversion to and from Python datetime values.
 
         Comparison operators work only against another `DateTime`. Comparing
@@ -175,7 +175,7 @@ if TYPE_CHECKING:
         Good severity means both severity bits are zero, whereas `check()`
         compares the complete code with the expected value.
 
-        See [StatusCode](manual/sdk-fundamentals/builtin/statuscode.md).
+        See [StatusCode](../manual/sdk-fundamentals/builtin/statuscode.md).
         """
 
         def check(self, expected: StatusCode = ..., message: str | None = None) -> None:
@@ -462,7 +462,7 @@ if TYPE_CHECKING:
         (`"nsu=http://…/UA/DI/;i=1"`), optionally with scope and version to
         select a release.
 
-        See [Address & Identity Types](manual/sdk-fundamentals/builtin/address-types.md).
+        See [Address & Identity Types](../manual/sdk-fundamentals/builtin/address-types.md).
         """
 
         @overload
@@ -517,7 +517,7 @@ if TYPE_CHECKING:
         is ExpandedNodeId. It parses from the [`NodeId`][o6.NodeId] string syntax,
         extended with `nsu=` and `svr=`.
 
-        See [Address & Identity Types](manual/sdk-fundamentals/builtin/address-types.md).
+        See [Address & Identity Types](../manual/sdk-fundamentals/builtin/address-types.md).
         """
 
         @overload
@@ -558,7 +558,7 @@ if TYPE_CHECKING:
         (`"1:Pump"`), a shortname (`"ns=di;DeviceSet"`), or a URI
         (`"nsu=http://…/UA/DI/;DeviceSet"`).
 
-        See [Address & Identity Types](manual/sdk-fundamentals/builtin/address-types.md).
+        See [Address & Identity Types](../manual/sdk-fundamentals/builtin/address-types.md).
         """
 
         @overload
@@ -588,7 +588,7 @@ if TYPE_CHECKING:
         arguments, another `LocalizedText`, or the `"locale:text"` shorthand of a
         single string, which splits at the first colon.
 
-        See [LocalizedText](manual/sdk-fundamentals/builtin/primitive-types.md#localizedtext).
+        See [LocalizedText](../manual/sdk-fundamentals/builtin/primitive-types.md#localizedtext).
         """
 
         @overload
@@ -614,7 +614,7 @@ if TYPE_CHECKING:
         structured types, such as the detail lists of the history services, and
         where a client receives a value whose DataType it cannot decode.
 
-        See [ExtensionObject](manual/sdk-fundamentals/builtin/container-types.md#extensionobject).
+        See [ExtensionObject](../manual/sdk-fundamentals/builtin/container-types.md#extensionobject).
         """
 
         @overload
@@ -642,7 +642,7 @@ if TYPE_CHECKING:
 
         The constructor accepts every field as a keyword argument.
 
-        See [Container Types](manual/sdk-fundamentals/builtin/container-types.md).
+        See [Container Types](../manual/sdk-fundamentals/builtin/container-types.md).
         """
 
         def __init__(
@@ -657,7 +657,12 @@ if TYPE_CHECKING:
         ) -> None: ...
         @property
         def value(self) -> Any:
-            """The carried value, of any OPC UA type, or `None` when empty."""
+            """The carried value, of any OPC UA type, or `None` when empty.
+
+            An empty sequence or empty object ndarray encodes as an empty
+            ExtensionObject array. Set `__o6_element_type__` on a subclass
+            to select a specific OPC UA element type, such as `o6.UInt16`.
+            """
 
         @value.setter
         def value(self, val: Any, /) -> None: ...
@@ -697,6 +702,9 @@ if TYPE_CHECKING:
         def serverPicoseconds(self, val: int | None, /) -> None: ...
         @property
         def _has_metadata(self) -> bool: ...
+        @property
+        def _needs_array_type(self) -> bool: ...
+        def _with_array_type(self, data_type: NodeId, /) -> DataValue: ...
 
     class DiagnosticInfo:
         """OPC UA `DiagnosticInfo` built-in type.
@@ -920,7 +928,7 @@ if TYPE_CHECKING:
             the server are kept. Call it on a fully stopped server, before
             other config setters and before enabling history or
             PushManagement. See
-            [JSON5 configuration files](manual/server/lifecycle.md#json5-configuration-files).
+            [JSON5 configuration files](../manual/server/lifecycle.md#json5-configuration-files).
 
             Args:
                 path: JSON5 configuration file.
@@ -976,7 +984,7 @@ if TYPE_CHECKING:
         The client owns the object: assign its attributes, don't replace it.
         Most settings take effect on the next connect.
 
-        See [Everything else goes on `client.config`](manual/client/lifecycle.md#everything-else-goes-on-clientconfig).
+        See [Everything else goes on `client.config`](../manual/client/lifecycle.md#everything-else-goes-on-clientconfig).
         """
 
         logger: logging.Logger  # write-only
@@ -1192,7 +1200,7 @@ if TYPE_CHECKING:
             configuration comes from the file and replaces `certificate`,
             `privateKey`, `trustList` and `revocationList`; relative file
             paths are resolved against the working directory. See
-            [JSON5 configuration files](manual/client/lifecycle.md#json5-configuration-files).
+            [JSON5 configuration files](../manual/client/lifecycle.md#json5-configuration-files).
 
             Args:
                 path: JSON5 configuration file.
@@ -1259,7 +1267,7 @@ if TYPE_CHECKING:
         `str(error)` names the status and its code, e.g.
         `"BadSecurityChecksFailed (0x80130000)"`.
 
-        See [Errors and status codes](manual/sdk-fundamentals/builtin/statuscode.md#errors-and-status-codes).
+        See [Errors and status codes](../manual/sdk-fundamentals/builtin/statuscode.md#errors-and-status-codes).
         """
 
         code: int
@@ -1492,7 +1500,7 @@ class LicenseInfo:
     first imported. Instances are immutable and safe to read from any thread.
     They never contain the Credential's signature or file contents.
 
-    See [Commercial build](home/commercial-build.md#check-the-active-credential).
+    See [Commercial build](../home/commercial-build.md#check-the-active-credential).
     """
 
     edition: Literal["commercial", "agpl"]
@@ -1598,7 +1606,7 @@ The return type of operations that adapt to their caller. A
 event loop returns the value. One attached to a running asyncio loop returns an
 awaitable.
 
-See [One API, synchronous or asynchronous](manual/server/index.md#one-api-synchronous-or-asynchronous).
+See [One API, synchronous or asynchronous](../manual/server/index.md#one-api-synchronous-or-asynchronous).
 """
 
 IndexRange: TypeAlias = None | str | slice | tuple[slice, ...]
@@ -1703,7 +1711,7 @@ def _patch_SimpleAttributeOperand(_SAO: Any) -> None:
             self.typeDefinitionId = res.typeDefinitionId
             self.browsePath = res.browsePath
             self.attributeId = res.attributeId
-            self.indexRange = res.indexRange
+            self.indexRange = res.indexRange or None
 
     def __str__(self) -> str:
         return print_value(self)
@@ -1723,7 +1731,7 @@ def _patch_ReadValueId(_RVI: Any) -> None:
             res = parse(input)
             self.nodeId = res.nodeId
             self.attributeId = res.attributeId
-            self.indexRange = res.indexRange
+            self.indexRange = res.indexRange or None
             self.dataEncoding = res.dataEncoding
 
     def __str__(self) -> str:

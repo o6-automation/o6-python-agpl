@@ -95,14 +95,15 @@ def _register_namespace_locked(
     else:
         module.__dict__.update(__package__="o6.ns", _o6_loaded=True)
 
-    _INDEX_BY_SHORTNAME[shortname] = index
+    _REGISTER_NAMESPACE(shortname, index, module)
+    # Publish the shortname only after lock-free readers can find its module.
     _NAMESPACE_TABLE.append(module)
     if index == 0:
         _NAMESPACE_TABLE.append(None)  # ns=1 is application-local
+    _INDEX_BY_SHORTNAME[shortname] = index
     if not packaged:
         sys.modules[module_name] = module
     setattr(sys.modules[__name__], shortname, module)
-    _REGISTER_NAMESPACE(shortname, index, module)
     return module
 
 
@@ -189,7 +190,7 @@ class NamespaceModule(ModuleType):
     Packaged namespaces load lazily: the module exists as soon as it is
     registered, and its generated source is imported on first attribute access.
 
-    See [Namespace Mapping in o6\\Python](manual/sdk-fundamentals/namespace/namespace-mapping-in-o6.md).
+    See [Namespace Mapping in o6\\Python](../manual/sdk-fundamentals/namespace/namespace-mapping-in-o6.md).
     """
 
     version: str
@@ -353,15 +354,17 @@ def _resolve_namespace_token(token: str) -> int:
         elif delimiter == "!":
             version = value
 
-    matches = [
-        index
-        for index, entry in enumerate(_NAMESPACE_TABLE)
-        if entry is not None
-        if entry.uri == uri and (scope is None or entry.scope == scope) and (version is None or entry.version == version)
-    ]
-    if len(matches) != 1:
-        raise KeyError(f"namespace token {token!r} is not uniquely registered")
-    return matches[0]
+    matches = o6.ns.filter(uri=uri, scope=scope, version=version)
+    if len(matches) == 1:
+        return matches[0].index
+    if matches and scope is None and version is None:
+        global_matches = [entry for entry in matches if entry.scope == _GLOBAL_SCOPE]
+        if len(global_matches) == 1:
+            return global_matches[0].index
+        if len({entry.version for entry in matches}) == 1:
+            # Registry order is index order. Each client maps this alias by URI.
+            return matches[0].index
+    raise KeyError(f"namespace token {token!r} is not uniquely registered")
 
 
 def _initialize_namespace(
@@ -444,6 +447,7 @@ class _NamespacePackage(ModuleType):
         Raises:
             ValueError: The shortname is already registered for a different URI,
                 scope, or version.
+            OverflowError: All process-wide namespace indices through 65535 are in use.
         """
         return _register_namespace(
             shortname,
@@ -475,7 +479,7 @@ class _NamespacePackage(ModuleType):
             namespace-index order.
         """
         return [
-            _module_for_shortname(entry.shortname)
+            entry
             for entry in _NAMESPACE_TABLE
             if entry is not None
             if (uri is None or entry.uri == uri) and (scope is None or entry.scope == scope) and (version is None or entry.version == version)
@@ -565,9 +569,9 @@ def namespace(shortname: str, uri: str, version: str = "1.0", publicationDate: s
     o6.ns.namespace("plant", uri="http://example.org/Plant/", version="1.0")
     ```
 
-    Unlike [`o6.ns.register`][o6.ns.register], this returns nothing. When the
-    calling module is the namespace module, it adopts that module instead of
-    creating a second one.
+    Unlike [`o6.ns.register`][o6.ns._NamespacePackage.register], this returns
+    nothing. When the calling module is the namespace module, it adopts that
+    module instead of creating a second one.
 
     Args:
         shortname: Short name to register the namespace under, and the attribute
@@ -580,7 +584,7 @@ def namespace(shortname: str, uri: str, version: str = "1.0", publicationDate: s
         ValueError: The shortname is already registered for a different URI,
             scope, or version.
 
-    See [Writing a Nodeset in Python](manual/information-model-authoring/namespace-modules.md#the-shape-of-a-namespace-module).
+    See [Writing a Nodeset in Python](../manual/information-model-authoring/namespace-modules.md#the-shape-of-a-namespace-module).
     """
     # Inject the shortname into the caller module's __NAMESPACE__ list for later retrieval by o6.server.Server.ns.append().
     import inspect

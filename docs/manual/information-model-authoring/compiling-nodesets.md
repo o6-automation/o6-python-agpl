@@ -113,6 +113,14 @@ o6.ns.mymodel.index                   # also reachable through the registry
 
 `o6.ns.mymodel` works even though the package is outside `o6/ns/`, because `_initialize_namespace` makes the importing module the namespace module for that shortname.
 
+The shortname is a process-wide key. `ns=mymodel;…` and `nsu=…` identifiers resolve against the same `o6.ns` registry. Importing the same package again is harmless, but importing another package that registers `mymodel` with a different URI or version raises `ValueError`:
+
+```text
+ValueError: shortname 'mymodel' is already registered for ('http://example.org/MyModel/', '::global', '1.0')
+```
+
+A registration can't be removed, so one process can't import two different models under the same shortname. Compile each model with its own `--shortname`, or import the packages in separate processes.
+
 Clients need no extra step. They map the server's NamespaceArray by URI on connect; see [Loading & Using Nodesets](../sdk-fundamentals/namespace/loading-and-using-nodesets.md#appending-packaged-companion-specs).
 
 ---

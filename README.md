@@ -7,6 +7,27 @@ and developing information models. Protocol processing runs in native C;
 Python provides the application logic and typed representations of the data
 and models exchanged between systems.
 
+o6\Python is certification-ready with the 2025 OPC UA Server Profile.
+
+## Documentation
+
+The [full documentation](https://docs.o6-automation.com/o6-python/) covers the
+API, information modeling, security configuration, and further examples.
+
+## Distribution and Licensing
+
+The [o6 package](https://pypi.org/project/o6/) is available on PyPI.
+- **Free commercial use in Script Mode.** `pip install o6` and use it within a 10-minute skoped time period starting from the first import.
+- **Commercial licensing.** For professional applications, explore our [licencing options](https://www.o6-automation.com/o6-python#licensing)
+- **AGPL source distribution.** Build o6\Python from source under AGPL-3.0-or-later. See the [installation instructions](#install-from-source).
+
+For research and education you can also [request a free research license](https://www.o6-automation.com/contact)
+
+o6\Python is developed and maintained by
+[o6 Automation](https://www.o6-automation.com/). Training, long-term support, and
+certification assistance are available through
+[contact@o6-automation.com](mailto:contact@o6-automation.com).
+
 ## Install from source
 
 **Start here for the AGPL distribution.** These instructions build open62541
@@ -418,20 +439,3 @@ Server 2022 or newer) describe those prebuilt artifacts; source builds also
 depend on the available compiler and system libraries. The installation recipe
 above covers Debian and Ubuntu.
 
-## Documentation and licensing
-
-The [full documentation](https://docs.o6-automation.com/o6-python/) covers the
-API, information modeling, security configuration, and further examples.
-
-o6\Python is dual-licensed. The
-[AGPL source distribution](https://github.com/o6-automation/o6-python-agpl)
-is available under AGPL-3.0-or-later and has no Credential requirement or Script
-Mode timer. The commercial PyPI distribution uses a separate licensing model;
-see [commercial build documentation](https://docs.o6-automation.com/o6-python/home/commercial-build/).
-For a research or education license, contact
-[o6 Automation](https://www.o6-automation.com/contact).
-
-o6\Python is developed and maintained by
-[o6 Automation](https://www.o6-automation.com/). Training, long-term support, and
-certification assistance are available through
-[contact@o6-automation.com](mailto:contact@o6-automation.com).

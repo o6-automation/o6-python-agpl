@@ -1,6 +1,6 @@
 # Monitor datachange
 
-In [Call a method](130_call-method.md) you started a batch and set a new `Setpoint`. This page shows how to watch the batch progress. Polling costs a round-trip per read, and most reads return the same value. `client.monitor` instead registers a data-change monitored item on the client's default subscription. The server pushes each value change to your callback.
+In [Reading & Writing](120_read-write-node.md) you changed the simulation speed. This page shows how to watch the batch progress. Polling costs a round-trip per read, and most reads return the same value. `client.monitor` instead registers a data-change monitored item on the client's default subscription. The server pushes each value change to your callback.
 
 This page covers:
 
@@ -126,7 +126,7 @@ item = client.monitor(
 
 ### `DataChangeFilter` — only notify on meaningful changes
 
-By default the server notifies on every sample, even if the value moved by 0.001 °C. A `DataChangeFilter` sets a minimum change before a notification is published. This example notifies only when `Status.Setpoint` (`ns=1;i=1204`) moves by 1 °C or more:
+By default the server notifies on every sample, even if the value moved by 0.001 °C. A `DataChangeFilter` sets a minimum change before a notification is published. This example notifies only when `Kettle.Temperature` (`ns=1;i=1302`) moves by 1 °C or more:
 
 ```python
 from o6 import Client
@@ -134,8 +134,8 @@ from o6.ns.ns0.datatypes import DataChangeFilter, DataChangeTrigger, DeadbandTyp
 
 with Client("opc.tcp://localhost:4840") as client:
     item = client.monitor(
-        "ns=1;i=1204",
-        callback=lambda v: print("setpoint:", v),
+        "ns=1;i=1302",
+        callback=lambda v: print("temperature:", v),
         filter=DataChangeFilter(
             trigger=DataChangeTrigger.STATUS_VALUE,
             deadbandType=DeadbandType.ABSOLUTE,
@@ -161,8 +161,8 @@ from o6.ns.ns0.datatypes import DataChangeFilter, DataChangeTrigger, DeadbandTyp
 
 with Client("opc.tcp://localhost:4840") as client:
     item = client.monitor(
-        "ns=1;i=1204",   # Status.Setpoint
-        callback=lambda v: print("setpoint changed:", v),
+        "ns=1;i=1302",   # Kettle.Temperature
+        callback=lambda v: print("temperature changed:", v),
         samplingInterval=250.0,
         filter=DataChangeFilter(
             trigger=DataChangeTrigger.STATUS_VALUE,

@@ -219,7 +219,7 @@ class Node(_NativeNodeBase, HasNodeId):
     ordinary Python names. On an instance of a declared type, assigning the
     name of one of the type's children adds that child instead.
 
-    See the [Node API](manual/node-api/index.md).
+    See the [Node API](../manual/node-api/index.md).
     """
 
     # Public helpers defined by the base Node API would collide with OPC UA
@@ -629,7 +629,7 @@ class ObjectNode(Node):
         A draft's `source` is not changed, so the draft can be reused for
         another node.
 
-        See [Events](manual/server/events.md#events).
+        See [Events](../manual/server/events.md#events).
         """
         return self._do_emit(event)
 

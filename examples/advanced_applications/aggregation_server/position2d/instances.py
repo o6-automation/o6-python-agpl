@@ -31,7 +31,7 @@ else:
     _ObjectNode = object
     _VariableNode = object
 
-ns0.objtypes.DataTypeEncodingType(nodeId='ns=position2d;i=1002', browseName='Default Binary')
+ns0.objtypes.DataTypeEncodingType(nodeId="ns=position2d;i=1002", browseName="Default Binary")
 
 
 del Any, TYPE_CHECKING, uuid, o6, ns0, position2d_datypes

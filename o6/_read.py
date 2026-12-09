@@ -48,7 +48,7 @@ def _read_request(
         item = ns0.datatypes.ReadValueId()
         item.nodeId = o6.NodeId(node)
         item.attributeId = attribute
-        if item_range is not None:
+        if item_range:
             item.indexRange = item_range
         items.append(item)
     request.nodesToRead = items

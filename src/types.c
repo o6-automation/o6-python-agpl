@@ -89,6 +89,19 @@ UA2NPType(const UA_DataType *t) {
     }
 }
 
+static const UA_DataType *
+emptyArrayElementType(PyObject *obj) {
+    PyObject *elementType = PyObject_GetAttrString(obj, "__o6_element_type__");
+    if(!elementType) {
+        bool missing = PyErr_ExceptionMatches(PyExc_AttributeError);
+        PyErr_Clear();
+        return missing ? &UA_TYPES[UA_TYPES_EXTENSIONOBJECT] : NULL;
+    }
+    const UA_DataType *type = PY2UAType((PyTypeObject*)elementType);
+    Py_DECREF(elementType);
+    return type;
+}
+
 PyUATypeMatch
 PY2UAMatch(PyObject *obj) {
     PyUATypeMatch out = {0};
@@ -109,8 +122,10 @@ PY2UAMatch(PyObject *obj) {
             return out;
 
         // Get the type from the first member
-        if(PyArray_SIZE(arr) == 0)
+        if(PyArray_SIZE(arr) == 0) {
+            out.uaType = emptyArrayElementType(obj);
             return out;
+        }
         PyObject **data = (PyObject **)PyArray_DATA(arr);
         PyObject *first = data[0];
         out.uaType = PY2UAType(Py_TYPE(first));
@@ -119,7 +134,6 @@ PY2UAMatch(PyObject *obj) {
 
     // Sequence
     if(PySequence_Check(obj) && !PyUnicode_Check(obj) && !PyBytes_Check(obj)) {
-        // At least one member needed to identify the type.
         // `PySequence_Check` only tests for `__getitem__`, which node handles
         // implement for their child syntax. Anything without a length is not a
         // value sequence -- treat it as a scalar instead of leaking the
@@ -132,15 +146,7 @@ PY2UAMatch(PyObject *obj) {
 
         out.dimension = PYVALUEDIMENSION_ARRAY;
         if(len == 0) {
-            PyObject *elementType =
-                PyObject_GetAttrString(obj, "__o6_element_type__");
-            if(!elementType) {
-                PyErr_Clear();
-                return out;
-            }
-            if(PyType_Check(elementType))
-                out.uaType = PY2UAType((PyTypeObject*)elementType);
-            Py_DECREF(elementType);
+            out.uaType = emptyArrayElementType(obj);
             return out;
         }
 
@@ -694,7 +700,7 @@ PyObject * pyTypesModule() {
         .tp_dealloc = pyUADataValue_dealloc,
         .tp_traverse = pyUADataValue_traverse,
         .tp_clear = pyUADataValue_clear,
-        .tp_methods = pyUA_methods_deepcopy,
+        .tp_methods = pyUADataValue_methods,
     };
     if(PyType_Ready(&NS0STACKTYPE(DATAVALUE)) < 0 ||
        PyModule_AddObjectRef(m, "DataValue", (PyObject*)&NS0STACKTYPE(DATAVALUE)) < 0)

@@ -19,8 +19,8 @@ This page covers:
 
 The distilling server exposes two methods on the `DistillingSystem` object at `ns=1;i=1000`:
 
-- **`Start`** at `ns=1;i=2001` — Start a new distilling batch.
-- **`Shutdown`** at `ns=1;i=2002` — Stop the current batch.
+- **`Start`** at `ns=1;i=2001` — Acknowledges a start request and returns `Good`. The simulation runs batches on its own, so the call changes nothing.
+- **`Shutdown`** at `ns=1;i=2002` — Stops the server process. Call it only when you are done with the tutorials.
 
 A method belongs to an object. `client.call` takes the NodeId of the parent object that owns the method and the NodeId of the method as separate arguments:
 

@@ -139,7 +139,7 @@ with o6.Client(endpoint_url) as client:
     status_children = {r.browseName.name: r.nodeId for r in sub_response.results[1].references}
     temperature_node = kettle_children["Temperature"]
     state_node = status_children["State"]
-    setpoint_node = status_children["Setpoint"]
+    speed_node = status_children["SimulationSpeed"]
     # END CODE
 
     # BEGIN MD
@@ -228,8 +228,9 @@ with o6.Client(endpoint_url) as client:
     # The response holds one `StatusCode` per write. Check that each one is
     # `Good` before you rely on the write.
     #
-    # `Status/Setpoint` is writable. Most of the tutorial server's address
-    # space is read-only (see "Set the Stage" for the full address space).
+    # `Status/SimulationSpeed` is writable. Most of the tutorial server's
+    # address space is read-only (see "Set the Stage" for the full address
+    # space).
     # END MD
 
     # BEGIN CODE
@@ -237,9 +238,9 @@ with o6.Client(endpoint_url) as client:
     print("--- 3. Write — serviceWrite ---")
     write_request = ns0.datatypes.WriteRequest()
     wv = ns0.datatypes.WriteValue()
-    wv.nodeId = setpoint_node  # Status/Setpoint
+    wv.nodeId = speed_node  # Status/SimulationSpeed
     wv.attributeId = o6.AttributeId.VALUE
-    wv.value.value = o6.Double(82.5)
+    wv.value.value = o6.Double(2.0)
     write_request.nodesToWrite = [wv]
 
     write_response = client.serviceWrite(write_request)
@@ -248,11 +249,11 @@ with o6.Client(endpoint_url) as client:
     # Read back to confirm.
     rr = ns0.datatypes.ReadRequest()
     rvi = ns0.datatypes.ReadValueId()
-    rvi.nodeId = setpoint_node
+    rvi.nodeId = speed_node
     rvi.attributeId = o6.AttributeId.VALUE
     rr.nodesToRead = [rvi]
     verify = client.serviceRead(rr)
-    print(f"Status/Setpoint = {verify.results[0].value}")
+    print(f"Status/SimulationSpeed = {verify.results[0].value}")
     # END CODE
 
     # BEGIN MD

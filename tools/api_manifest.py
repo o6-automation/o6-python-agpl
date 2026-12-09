@@ -152,8 +152,22 @@ ROOT_ALIASES = {
 # because the SDK's own docstrings cross-reference them for their bit layouts.
 GENERATED_BIT_FIELDS = (
     "o6.ns.ns0.datatypes.AccessLevelType",
+    "o6.ns.ns0.datatypes.AccessRestrictionType",
     "o6.ns.ns0.datatypes.AttributeWriteMask",
     "o6.ns.ns0.datatypes.PermissionType",
+)
+
+# Generated NS0 structures and enumerations that carry their own API-reference
+# page, because the SDK's own docstrings cross-reference them as parameter or
+# result types.
+GENERATED_REFERENCED_TYPES = (
+    "o6.ns.ns0.datatypes.ApplicationDescription",
+    "o6.ns.ns0.datatypes.DataChangeFilter",
+    "o6.ns.ns0.datatypes.EndpointDescription",
+    "o6.ns.ns0.datatypes.ReadValueId",
+    "o6.ns.ns0.datatypes.ServerOnNetwork",
+    "o6.ns.ns0.datatypes.StructureType",
+    "o6.ns.ns0.datatypes.UserTokenPolicy",
 )
 
 MODULE_EXPORTS = {
@@ -245,6 +259,7 @@ CANONICAL_PATHS = tuple(
         {f"o6.{name}" for name in ROOT_DEFINED + AUTHORING_FUNCTIONS + REFERENCE_FUNCTIONS}
         | set(ROOT_ALIASES.values())
         | set(GENERATED_BIT_FIELDS)
+        | set(GENERATED_REFERENCED_TYPES)
         | set(f"{module}.{name}" for module, names in MODULE_EXPORTS.items() for name in names)
         | {f"o6.{module}" for module in PUBLIC_MODULES}
     )

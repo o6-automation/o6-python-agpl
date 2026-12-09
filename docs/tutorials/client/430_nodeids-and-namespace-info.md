@@ -50,7 +50,7 @@ n1 = o6.NodeId("ns=1;s=MyVariables.MyInteger")
 
 `ns=1` is also a special case. It is the *server-local namespace*, reserved for "this server" by [Part 5, §6.3.1](https://reference.opcfoundation.org/Core/Part5/v105/docs/6.3.1). The distillery's own nodes live here. For a server-local NodeId, `n1.ns` is the integer index (`1`), with no `.uri`, `.version` or other metadata. A NodeId alone can't give you the URI behind the server's `ns=1`. Read `client.read("i=2255")[1]` from the connected server's NamespaceArray.
 Returned namespace-1 identifiers can instead carry a concrete registry
-module such as `client1_ns1`.
+module such as `remote_distillery`.
 
 For other registered namespaces, `ns=` accepts a shortname:
 

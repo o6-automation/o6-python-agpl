@@ -766,6 +766,8 @@ def _infer_data_type(value: _Any) -> tuple[_o6_api.NodeId, int]:
     normalized.value = value
     normalized_value = normalized.value
     if isinstance(normalized_value, _np.ndarray) and normalized_value.size == 0:
+        if normalized_value.dtype == object:
+            raise TypeError("Cannot convert an empty object array without dataType")
         element_type = normalized_value.dtype.type
         if normalized_value.dtype.kind == "T":
             element_type = str
@@ -774,7 +776,10 @@ def _infer_data_type(value: _Any) -> tuple[_o6_api.NodeId, int]:
         if isinstance(normalized_value, _np.ndarray):
             normalized_value = normalized_value.flat[0]
         else:
-            normalized_value = next(iter(normalized_value))
+            try:
+                normalized_value = next(iter(normalized_value))
+            except StopIteration:
+                raise TypeError("Cannot convert an empty sequence without dataType") from None
     return _o6_api.NodeId(type(normalized_value)), value_rank
 
 

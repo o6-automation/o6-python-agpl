@@ -2,7 +2,7 @@
 
 A *subscription* is the server-side object that owns a set of monitored items and pushes their notifications to the client. `o6` creates a default subscription the first time you call `client.monitor(...)`. Create additional named subscriptions with `client.createSubscription(...)` when groups of items need separate publishing cadences or lifetimes.
 
-The distillery has two rhythms. `Kettle.Temperature` rises from `20.0` °C to the `Setpoint` in a few seconds each batch and is worth sampling at 100 ms. The operator's `Setpoint` and the `Status.Cycle` counter change about once a minute, so sampling them at 100 ms wastes bandwidth. The deadband you tuned for the temperature also doesn't suit them. One subscription forces a single publishing cadence, sampling interval and lifetime on both groups. A separate subscription per group lets each run at its own pace.
+The distillery has two rhythms. `Kettle.Temperature` rises from `20.0` °C to the `Setpoint` in a few seconds each batch and is worth sampling at 100 ms. `Status.Setpoint` and the `Status.Cycle` counter change at most about once a minute, so sampling them at 100 ms wastes bandwidth. The deadband you tuned for the temperature also doesn't suit them. One subscription forces a single publishing cadence, sampling interval and lifetime on both groups. A separate subscription per group lets each run at its own pace.
 
 This page covers:
 
@@ -29,7 +29,7 @@ item = client.monitor(
 )
 ```
 
-The default publishing interval is 100 ms. That suits the heating phase but wastes bandwidth on the operator's `Setpoint`. Tuning the item doesn't help: item settings change what the server samples, not how often it publishes. Give the slow values their own subscription that publishes less often.
+The default publishing interval is 100 ms. That suits the heating phase but wastes bandwidth on `Setpoint`. Tuning the item doesn't help: item settings change what the server samples, not how often it publishes. Give the slow values their own subscription that publishes less often.
 
 `monitor()` returns a `MonitoredItem` handle. The item is removed when the client disconnects, when the subscription is deleted, or when you call `item.delete()`.
 

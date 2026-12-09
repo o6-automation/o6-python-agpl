@@ -397,10 +397,14 @@ static PyObject *
 py_register_namespace(PyObject *self, PyObject *args) {
     (void)self;
     const char *shortname;
-    unsigned short index;
+    long long index;
     PyObject *namespace_module;
-    if(!PyArg_ParseTuple(args, "sHO", &shortname, &index, &namespace_module))
+    if(!PyArg_ParseTuple(args, "sLO", &shortname, &index, &namespace_module))
         return NULL;
+    if(index < 0 || index > UINT16_MAX) {
+        PyErr_SetString(PyExc_OverflowError, "namespace index must be between 0 and 65535");
+        return NULL;
+    }
     if(o6_namespace_array_register(shortname, (UA_UInt16)index,
                                    namespace_module) < 0)
         return NULL;

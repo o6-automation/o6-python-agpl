@@ -27,7 +27,8 @@ with the high-level ``o6.Server`` API:
 * A "writable event log" pattern in lieu of proper ``BaseEventType``
   notifications
 * A polling-based update loop that mirrors an external simulation
-  into the address space and feeds client writes back into the sim
+  into the address space and feeds client writes (simulation speed,
+  manual mode and actuators) back into the sim
 
 This is the server the client tutorials talk to. The simulation itself
 is a separate library (``sim.py``) that runs as a daemon thread in this
@@ -89,6 +90,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sim
 
 EXAMPLE_PORT = int(os.environ.get("O6_EXAMPLE_PORT", "4840"))
+
+# Also the namespace URI behind ``ns=1``.
+APPLICATION_URI = "urn:o6:distillery"
+
+# Writable variables the update loop polls for client writes.
+CONTROLS = ("speed_v", "manual_v", "fill_v", "drain_v", "heater_v")
+# Actuator variable -> sim state key.
+ACTUATORS = {"fill_v": "fill_valve", "drain_v": "drain_valve", "heater_v": "heater"}
 
 # END CODE
 
@@ -158,8 +167,10 @@ STATE_MESSAGES = {
 
 
 # BEGIN CODE
-def build_address_space(server: Server) -> dict:
+def build_address_space(server: Server, speed: float = 1.0) -> dict:
     """Build the address space and return handles for the update loop.
+
+    ``speed`` is the initial value of ``Status/SimulationSpeed``.
 
     Returns a dict mapping internal names (matching the sim's dict
     keys) to the variable nodes. The update loop uses these to push
@@ -220,13 +231,27 @@ def build_address_space(server: Server) -> dict:
         status,
         True,
         nodeId="ns=1;i=1203",
-        writable=True,
+        writable=False,
     )
     setpoint_v = server.addVariable(
         "Setpoint",
         status,
         85.0,
         nodeId="ns=1;i=1204",
+        writable=False,
+    )
+    manual_v = server.addVariable(
+        "ManualControl",
+        status,
+        False,
+        nodeId="ns=1;i=1205",
+        writable=True,
+    )
+    speed_v = server.addVariable(
+        "SimulationSpeed",
+        status,
+        float(speed),
+        nodeId="ns=1;i=1206",
         writable=True,
     )
 
@@ -279,21 +304,21 @@ def build_address_space(server: Server) -> dict:
         actuators,
         False,
         nodeId="ns=1;i=1501",
-        writable=False,
+        writable=True,
     )
     drain_v = server.addVariable(
         "DrainValve",
         actuators,
         False,
         nodeId="ns=1;i=1502",
-        writable=False,
+        writable=True,
     )
     heater_v = server.addVariable(
         "Heater",
         actuators,
         False,
         nodeId="ns=1;i=1503",
-        writable=False,
+        writable=True,
     )
 
     # Events -----------------------------------------------------------
@@ -366,16 +391,18 @@ def build_address_space(server: Server) -> dict:
         # status (read)
         "state_v": state_v,
         "cycle_v": cycle_v,
-        # status (writable, polled for client changes)
         "operating_v": operating_v,
         "setpoint_v": setpoint_v,
+        # status (writable, polled for client changes)
+        "manual_v": manual_v,
+        "speed_v": speed_v,
         # kettle
         "kettle_level": kettle_level,
         "kettle_temp": kettle_temp,
         "kettle_wash": kettle_wash,
         # distillate
         "distillate_level": dist_level,
-        # actuators
+        # actuators (writable, effective in manual mode)
         "fill_v": fill_v,
         "drain_v": drain_v,
         "heater_v": heater_v,
@@ -396,7 +423,8 @@ def build_address_space(server: Server) -> dict:
 #
 # The sim lives in this process (a thread, not a subprocess) when
 # ``--sim`` is given. The bridge is a thin wrapper around
-# ``sim.get_state()`` / ``sim.write_state()`` plus a startup wait.
+# ``sim.get_state()``, ``sim.set_speed()`` and
+# ``sim.apply_manual_control()`` plus a startup wait.
 
 # BEGIN MD
 # ## 3. Sim bridge and child helpers
@@ -478,7 +506,8 @@ def terminate_child(proc: subprocess.Popen | None, label: str, grace: float = 2.
 # process (the default for development). ``--ui`` additionally
 # spawns ``ui.py`` as a child process and ties its lifetime to
 # the server. ``--sim-speed`` is a multiplier on the sim's wall
-# clock (``10.0`` runs ten batches in the time of one).
+# clock (``10.0`` runs ten batches in the time of one), between
+# 0.1 and 100. It sets the initial value of ``SimulationSpeed``.
 # END MD
 
 
@@ -514,9 +543,10 @@ def parse_arguments() -> argparse.Namespace:
     args = parser.parse_args()
 
     # Validate the speed factor before doing anything else
-    if args.sim_speed <= 0:
+    if not sim.MIN_SPEED <= args.sim_speed <= sim.MAX_SPEED:
         print(
-            f"--sim-speed must be > 0, got {args.sim_speed}",
+            f"--sim-speed must be between {sim.MIN_SPEED:g} and {sim.MAX_SPEED:g}, "
+            f"got {args.sim_speed}",
             file=sys.stderr,
         )
         sys.exit(1)
@@ -556,15 +586,14 @@ def stop_sim(ui_proc: subprocess.Popen | None) -> None:
 # things:
 #
 # 1. **Detect client writes.** The high-level Python API has no
-#    on-write callback, so we poll the two writable variables and
-#    compare against the value we last wrote. A change is treated
-#    as a client write and pushed into the sim's state dict.
-# 2. **Push any client writes back into the sim** via
-#    ``sim.write_state`` so the sim thread picks them up on its
-#    next tick.
+#    on-write callback, so we poll the writable variables and
+#    compare against the value we last wrote.
+# 2. **Push client writes into the sim** via ``sim.set_speed`` and
+#    ``sim.apply_manual_control``. Actuator writes only take effect
+#    while ``ManualControl`` is ``True``.
 # 3. **Mirror sim state into OPC UA variables** (only when the
 #    sim's *signature* changed (i.e. any visible field moved)
-#    to avoid spamming subscriptions with updates).
+#    or a client wrote). This also reverts writes the sim rejected.
 # 4. **Fire an event-log entry** on every state or cycle change
 #    by bumping ``EventCount`` and writing the message into
 #    ``LastEventMessage``.
@@ -580,8 +609,8 @@ def main() -> None:
 
     start_sim(args)
 
-    server = Server(port=args.port)
-    vars = build_address_space(server)
+    server = Server(port=args.port, applicationUri=APPLICATION_URI)
+    vars = build_address_space(server, args.sim_speed)
 
     server.start()
 
@@ -590,7 +619,8 @@ def main() -> None:
         print("Address space:")
         print("  Objects/DistillingSystem/")
         print("    Identification/  Name, Manufacturer, ModelNumber")
-        print("    Status/          State, Cycle, Operating, Setpoint")
+        print("    Status/          State, Cycle, Operating, Setpoint,")
+        print("                     ManualControl, SimulationSpeed")
         print("    Kettle/          Level, Temperature, WashStart")
         print("    Distillate/      Level")
         print("    Actuators/       FillValve, DrainValve, Heater")
@@ -604,8 +634,7 @@ def main() -> None:
     # variable. Comparing the polled value to this -- rather than to
     # the previously-polled value -- makes the detection immune to
     # the echo of the sim's value back into the variable.
-    last_written_operating = vars["operating_v"]()
-    last_written_setpoint = vars["setpoint_v"]()
+    mirror = {name: vars[name]() for name in CONTROLS}
 
     last_state = None
     last_cycle = -1
@@ -617,24 +646,22 @@ def main() -> None:
 
             if sim_state is not None:
                 # 1. Detect client writes by polling the writable vars.
-                cur_operating = vars["operating_v"]()
-                cur_setpoint = vars["setpoint_v"]()
+                current = {name: vars[name]() for name in CONTROLS}
+                written = {name for name in CONTROLS if current[name] != mirror[name]}
 
-                changed = False
-                if cur_operating != last_written_operating:
-                    sim_state["operating"] = bool(cur_operating)
-                    last_written_operating = cur_operating
-                    changed = True
-                    print(f"  Client wrote Operating -> {cur_operating}", flush=True)
-                if cur_setpoint != last_written_setpoint:
-                    sim_state["setpoint"] = float(cur_setpoint)
-                    last_written_setpoint = cur_setpoint
-                    changed = True
-                    print(f"  Client wrote Setpoint -> {cur_setpoint:.1f} °C", flush=True)
+                # 2. Push client writes into the sim.
+                if "speed_v" in written and sim.set_speed(current["speed_v"]):
+                    print(f"  Client wrote SimulationSpeed -> {current['speed_v']:g}", flush=True)
 
-                # 2. Push the sim state back (with any client writes).
-                if changed:
-                    sim.write_state(sim_state)
+                manual = current["manual_v"]
+                if "manual_v" in written or (manual and written & ACTUATORS.keys()):
+                    # Keep the sim's actuator states unless the client changed them.
+                    actuators = [
+                        current[name] if name in written else sim_state[key]
+                        for name, key in ACTUATORS.items()
+                    ]
+                    sim.apply_manual_control(manual, *actuators)
+                    sim_state = sim.get_state() or sim_state
 
                 # 3. Mirror sim state into the OPC UA variables.
                 sig = (
@@ -646,13 +673,18 @@ def main() -> None:
                     sim_state["drain_valve"],
                     sim_state["heater"],
                     sim_state["operating"],
+                    sim_state["manual_control"],
+                    sim_state["setpoint"],
+                    sim_state["speed"],
                     sim_state["cycle"],
                 )
-                if sig != last_signature:
+                if sig != last_signature or written:
                     vars["state_v"](sim_state["state"])
                     vars["cycle_v"](int(sim_state["cycle"]))
                     vars["operating_v"](bool(sim_state["operating"]))
                     vars["setpoint_v"](float(sim_state["setpoint"]))
+                    vars["speed_v"](float(sim_state["speed"]))
+                    vars["manual_v"](bool(sim_state["manual_control"]))
                     vars["kettle_level"](float(sim_state["kettle_level"]))
                     vars["kettle_temp"](float(sim_state["kettle_temp"]))
                     vars["kettle_wash"](float(sim_state["wash_start"]))
@@ -663,8 +695,7 @@ def main() -> None:
                     # Update the "last written" tracker to the values
                     # we just wrote, so the next iteration's poll
                     # doesn't see them as new client writes.
-                    last_written_operating = bool(sim_state["operating"])
-                    last_written_setpoint = float(sim_state["setpoint"])
+                    mirror = {name: vars[name]() for name in CONTROLS}
                     last_signature = sig
 
                 # 4. Fire an event-log entry on state / cycle change.
@@ -688,7 +719,7 @@ def main() -> None:
                     vars["event_msg"](msg)
                     vars["event_state"](sim_state["state"])
                     if not args.ui:
-                        print(f"  Event: {msg}", flush=True)
+                        print(f"  [event] {msg}", flush=True)
 
             time.sleep(POLL_INTERVAL)
 

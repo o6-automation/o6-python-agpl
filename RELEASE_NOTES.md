@@ -1,5 +1,24 @@
 # Release Notes
 
+## 3.1.2
+
+### Improvements
+
+- A new example shows how to use reverse connect. The tutorials match the o6Pilot simulation.
+- The manual explains model shortnames, Script Mode limits, optional method inputs, and WebSocket relays.
+
+### Bug Fixes
+
+- Clients connecting to the same server application reuse discovered namespaces. NodeIds remain usable across connections, and a full `disconnect()` releases the client name. Replace generated shortnames such as `client1_ns1` with `ns=1`, or use `nsu=<uri>` for a model namespace.
+- Python `""` now travels as a length-zero OPC UA String in variable values, writes, and method arguments. Third-party clients receive an empty string.
+- `Server.addVariable` accepts `[]` with a custom structure DataType before and after server startup.
+- Writes, method calls, and `o6.DataValue` accept `[]` and empty NumPy object arrays. Writes use the declared built-in type when available. Otherwise, a strict server that does not use open62541 can return `BadTypeMismatch` for a built-in array. Earlier versions raised a local `TypeError`.
+- o6 loads child nodes of instance Methods from existing o6-ncc 2.0.0 packages. These nodes include argument descriptions (issue 1.1).
+- Clients in one process can read the same `nsu=<uri>` NodeId on servers with different namespace indexes.
+- The `o6` wheel no longer installs the `examples` package. The examples are in the source repository.
+- With `loadUnknownDataTypes`, clients receive empty structure arrays in `DataValue` reads and data change notifications.
+- o6 servers accept method calls without the last inputs if these inputs have a `HasOptionalInputArgumentDescription` reference. The callback gets only the inputs that the client sends. Python defaults supply the other values. Servers without this support, such as older o6 versions, still need all inputs.
+
 ## 3.1.1
 
 ### New Features

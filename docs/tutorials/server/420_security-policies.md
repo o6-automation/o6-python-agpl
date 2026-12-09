@@ -3,7 +3,7 @@
 Encrypt client connections to the tutorial distillery with certificates trusted
 by both peers. This builds on
 [Access control — authentication](410_access-control-auth.md): keep that page's
-`DistilleryAccessControl` class and `Setpoint` grants.
+`DistilleryAccessControl` class and `SimulationSpeed` grants.
 
 ## Generate certificates for the local exercise
 
@@ -85,12 +85,12 @@ with o6.Client(
     username="control",
     password="operator",
 ) as client:
-    value = client.read("ns=1;i=1204")
-    print(client.write("ns=1;i=1204", value) == o6.StatusCode.GOOD)
+    value = client.read("ns=1;i=1206")
+    print(client.write("ns=1;i=1206", value) == o6.StatusCode.GOOD)
 ```
 
 The client prints `True`: the channel is encrypted, both peers trust the
-application certificates, and the Engineer role may write `Setpoint`.
+application certificates, and the Engineer role may write `SimulationSpeed`.
 Try `username="hmi", password="dashboard"`; the write is denied and the
 client prints `False`.
 

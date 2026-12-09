@@ -1242,6 +1242,10 @@ PY2UA_variant(PyObject *obj, UA_Variant *variant) {
         variant->type = match.uaType;
         variant->arrayLength = size;
 
+        /* A zero extent cannot be decoded in a binary Variant's dimensions. */
+        if(size == 0 && PyArray_TYPE(arr) == NPY_OBJECT)
+            return Py_None;
+
         // Set the array dimensions (if dims > 1)
         int ndim = PyArray_NDIM(arr);
         npy_intp *shape = PyArray_SHAPE(arr);
@@ -1394,20 +1398,14 @@ py2ua_value(PyObject *obj, void *p, const UA_DataType *type) {
         return PY2UA_float(obj, p, type);
     case UA_DATATYPEKIND_STRING:
     case UA_DATATYPEKIND_XMLELEMENT: {
+        if(type->typeKind == UA_DATATYPEKIND_STRING && obj == Py_None)
+            return Py_None;
         Py_ssize_t size;
         const char *buf = PyUnicode_AsUTF8AndSize(obj, &size);
         if(!buf)
             return NULL;
-        /* Empty Python strings are encoded on the wire as a NULL String
-         * (length=-1), matching the OPC UA convention used by most clients
-         * including open62541's C API. Encoding them as a 0-length String
-         * (length=0, data=non-NULL) confuses some servers that treat the
-         * empty IndexRange/DataEncoding/etc. as a real filter and then
-         * silently fail to deliver any data. */
-        if(size == 0) {
-            UA_String_init((UA_String*)p);
+        if(type->typeKind == UA_DATATYPEKIND_XMLELEMENT && size == 0)
             return Py_None;
-        }
         UA_String tmp = {(size_t)size, (UA_Byte*)(uintptr_t)buf};
         UA_StatusCode res = UA_String_copy(&tmp, (UA_String*)p);
         return (res == UA_STATUSCODE_GOOD) ? Py_None : NULL;

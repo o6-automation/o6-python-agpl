@@ -54,23 +54,18 @@ pyClient_get_state(PyClient *self, PyObject *Py_UNUSED(ignored)) {
     return tuple;
 }
 
-/* Stop the timers of a connect that has ended */
+/* Stop the poll timer of a connect that has ended */
 static void
-stopConnectTimers(PyClient *client) {
+stopConnectPoll(PyClient *client) {
     if (client->connectPollId) {
         UA_Client_removeCallback(client->client, client->connectPollId);
         client->connectPollId = 0;
     }
-    if (client->connectTimeoutId) {
-        UA_Client_removeCallback(client->client, client->connectTimeoutId);
-        client->connectTimeoutId = 0;
-    }
-    client->connectTimedOut = false;
 }
 
 static void
 failConnectFuture(PyClient *client, UA_StatusCode connectStatus) {
-    stopConnectTimers(client);
+    stopConnectPoll(client);
     /* Create exception object without polluting the exception state */
     PyObject *code = PyLong_FromUnsignedLong(connectStatus);
     PyObject *exc = code ? PyObject_CallOneArg(pyExc_StatusCode, code) : NULL;
@@ -88,7 +83,7 @@ failConnectFuture(PyClient *client, UA_StatusCode connectStatus) {
 
 static void
 resolveConnectFuture(PyClient *client, UA_StatusCode connectStatus) {
-    stopConnectTimers(client);
+    stopConnectPoll(client);
     PyObject *result = UA2PY(&connectStatus, &UA_TYPES[UA_TYPES_STATUSCODE],
                              &client->nsMapPy2UA);
     PyObject *res = result ? PyObject_CallMethod(client->connectFuture,
@@ -110,7 +105,7 @@ connectPollCallback(UA_Client *cClient, void *data) {
     if (!client)
         return;
     if (!client->connectFuture) {
-        stopConnectTimers(client);
+        stopConnectPoll(client);
         return;
     }
     lockClient(cClient);
@@ -123,35 +118,13 @@ connectPollCallback(UA_Client *cClient, void *data) {
         resolveConnectFuture(client, connectStatus);
 }
 
-/* open62541 bounds only a synchronous connect by config.timeout, and o6
- * connects asynchronously. Without this deadline, a connect to a peer that
- * never answers the Hello waits forever. Close the channel, and fail the
- * connect once the channel is closed. */
-static void
-connectTimeoutCallback(UA_Client *cClient, void *data) {
-    PyClient *client = (PyClient*)UA_Client_getConfig(cClient)->clientContext;
-    if (!client)
-        return;
-    client->connectTimeoutId = 0;
-    if (!client->connectFuture)
-        return;
-
-    UA_LOG_ERROR(UA_Client_getConfig(cClient)->logging, UA_LOGCATEGORY_CLIENT,
-                 "The connection has timed out before it could be fully opened");
-    /* The pending connect keeps connectStatus GOOD. The disconnect changes
-     * it, so the state callback follows and fails the connect once the
-     * channel is closed. */
-    client->connectTimedOut = true;
-    UA_Client_disconnectSecureChannelAsync(cClient);
-}
-
 /* Fail a pending connect future and drop it. Leaves no error set, so the
  * disconnect proceeds. */
 static void
 abortConnect(PyClient *client) {
     if (!client->connectFuture)
         return;
-    stopConnectTimers(client);
+    stopConnectPoll(client);
     PyObject *exc = PyObject_CallFunction(PyExc_RuntimeError, "s",
                                           "The client was disconnected before "
                                           "completely connecting");
@@ -173,15 +146,12 @@ clientStateCallback(UA_Client *cClient,
     PyClient *client = (PyClient*)config->clientContext;
     const UA_NamespaceMapping *nsMapping = &client->nsMapPy2UA;
     if (client->connectFuture) {
-        // The connect timed out. Fail it once the channel is closed.
-        if (client->connectTimedOut) {
-            if (channelState == UA_SECURECHANNELSTATE_CLOSED)
-                failConnectFuture(client, UA_STATUSCODE_BADTIMEOUT);
-        }
-
-        // The connection was aborted
-        else if (connectStatus != UA_STATUSCODE_GOOD) {
-            failConnectFuture(client, connectStatus);
+        // The connection was aborted. open62541 closes the channel of a
+        // connect that exceeds config.timeout; fail it once that is closed.
+        if (connectStatus != UA_STATUSCODE_GOOD) {
+            if (connectStatus != UA_STATUSCODE_BADTIMEOUT ||
+                channelState == UA_SECURECHANNELSTATE_CLOSED)
+                failConnectFuture(client, connectStatus);
         }
 
         // The connection was successful
@@ -464,26 +434,6 @@ connectFailed(PyClient *self, PyObject *future, UA_StatusCode status) {
     return future;
 }
 
-/* A connect that started. Bound it by config.timeout unless the state
- * callback already completed it. A timeout of 0 waits without limit.
- * Steals the reference to future. */
-static PyObject *
-connectStarted(PyClient *self, PyObject *future) {
-    UA_ClientConfig *config = UA_Client_getConfig(self->client);
-    if (self->connectFuture != future || !config->timeout)
-        return future;
-    UA_EventLoop *el = config->eventLoop;
-    UA_DateTime deadline = el->dateTime_nowMonotonic(el) +
-        (UA_DateTime)config->timeout * UA_DATETIME_MSEC;
-    UA_StatusCode status =
-        UA_Client_addTimedCallback(self->client, connectTimeoutCallback, NULL,
-                                   deadline, &self->connectTimeoutId);
-    if (status == UA_STATUSCODE_GOOD)
-        return future;
-    UA_Client_disconnectSecureChannelAsync(self->client);
-    return connectFailed(self, future, status);
-}
-
 static PyObject *
 pyClient_connect(PyClient *self, PyObject *args) {
     O6_REQUIRE_LOOP_THREAD(pyClient_eventLoop(self), NULL);
@@ -529,7 +479,7 @@ pyClient_connect(PyClient *self, PyObject *args) {
     if (status != UA_STATUSCODE_GOOD)
         return connectFailed(self, future, status);
 
-    return connectStarted(self, future);
+    return future;
 }
 
 static PyObject *
@@ -611,7 +561,7 @@ pyClient_connect_secure_channel(PyClient *self, PyObject *args) {
     if (status != UA_STATUSCODE_GOOD)
         return connectFailed(self, future, status);
 
-    return connectStarted(self, future);
+    return future;
 }
 
 static PyObject *
@@ -1483,7 +1433,7 @@ pyClient_do_cleanup(PyClient *self) {
     if(!self->client)
         return;
 
-    stopConnectTimers(self);
+    stopConnectPoll(self);
     UA_ClientConfig *config = UA_Client_getConfig(self->client);
     UA_EventLoop *el = NULL;
     if(config) {

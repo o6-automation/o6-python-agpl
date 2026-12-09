@@ -1,7 +1,7 @@
 # Access control — authentication
 
 Require a login to the tutorial distillery and assign a role to each user.
-The `hmi` user will read `Setpoint`; `control` will read and write it.
+The `hmi` user will read `SimulationSpeed`; `control` will read and write it.
 This builds on [Access control — roles](400_access-control-roles.md).
 
 ## Assign roles from `activateSession`
@@ -43,18 +43,19 @@ themselves; the next step configures the node's grants.
 
 ## Configure the tutorial server
 
-Replace the server construction and `build_address_space(server)` call in
+Replace the server construction and `build_address_space(server, args.sim_speed)` call in
 `main()` with this fragment. Keep the existing simulation and server lifetime:
 
 ```python
 server = o6.Server(
     port=args.port,
+    applicationUri=APPLICATION_URI,
     accessControl=DistilleryAccessControl(),
     allowNonePolicyPassword=True,
 )
-vars = build_address_space(server)
-setpoint = server["ns=1;i=1204"]
-setpoint._permissions = {
+vars = build_address_space(server, args.sim_speed)
+speed = server["ns=1;i=1206"]   # Status/SimulationSpeed
+speed._permissions = {
     o6.roles.observer: PermissionType.BROWSE | PermissionType.READ,
     o6.roles.engineer: PermissionType.BROWSE | PermissionType.READ | PermissionType.WRITE,
 }
@@ -67,8 +68,8 @@ setpoint._permissions = {
     leave `allowNonePolicyPassword=False` on both peers.
 
 Restart the tutorial server. The inherited authorization hooks enforce the
-`Setpoint` grants. Other nodes remain permissive because this exercise sets
-permissions only on `Setpoint`.
+`SimulationSpeed` grants. Other nodes remain permissive because this exercise
+sets permissions only on `SimulationSpeed`.
 
 ## Check the two roles
 
@@ -84,8 +85,8 @@ for username, password in (("hmi", "dashboard"), ("control", "operator")):
         password=password,
         allowNonePolicyPassword=True,
     ) as client:
-        value = client.read("ns=1;i=1204")
-        status = client.write("ns=1;i=1204", value)
+        value = client.read("ns=1;i=1206")
+        status = client.write("ns=1;i=1206", value)   # writes the current speed back
         print(username, status == o6.StatusCode.GOOD)
 ```
 

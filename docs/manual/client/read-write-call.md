@@ -292,3 +292,48 @@ Method node calls check the method status and raise `StatusCodeError` on
 failure. On success they return the status and outputs as a tuple. Use
 `client.call()` to get a bad status as data. Both forms can be awaited from
 async code.
+
+### Optional inputs
+
+A call can omit inputs at the end of the argument list when the method marks
+each of them as optional. A method marks an input optional with a
+`HasOptionalInputArgumentDescription` reference to a Variable whose BrowseName
+matches the argument name. Omitting an input without that reference returns
+`BAD_ARGUMENTS_MISSING`.
+
+An o6\\Python server passes only the supplied inputs to the method callback.
+A Python default for the parameter then supplies the omitted value. The default
+alone does not make the OPC UA input optional, so mark the input as well. This
+synchronous fragment assumes a `server`, an `owner` object node on it and a
+connected `client`:
+
+```python
+from o6.ns import ns0
+
+def scale(node, value, factor=2):
+    return (o6.StatusCode.GOOD, o6.Int32(value * factor))
+
+def argument(name):
+    return ns0.datatypes.Argument(
+        name=name, dataType=o6.Int32, valueRank=o6.ValueRank.SCALAR
+    )
+
+method = server.addMethod(
+    "Scale", owner, scale,
+    inputArgs=[argument("Value"), argument("Factor")],
+    outputArgs=[argument("Result")],
+)
+server.addVariable(
+    "Factor", method, o6.Int32(2),
+    parentReference=ns0.reftypes.HasOptionalInputArgumentDescription,
+)
+
+client.call(owner, method, [o6.Int32(3)])                 # (GOOD, 6)
+client.call(owner, method, [o6.Int32(3), o6.Int32(4)])    # (GOOD, 12)
+client.call(owner, method, [])                            # (BAD_ARGUMENTS_MISSING,)
+```
+
+Servers without optional-input support, including those built on older
+open62541 versions, return `BAD_ARGUMENTS_MISSING` for any call with fewer
+inputs than the declaration. Pass every declared input, including optional
+ones, when calling such servers.

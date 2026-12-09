@@ -60,14 +60,14 @@ The `()` operator handles every interaction with a node; the arguments decide wh
 A call without arguments reads the value:
 
 ```python
-var = client.objects.DistillingSystem.Status.Setpoint
-print(var())    # Reads Setpoint
+var = client.objects.DistillingSystem.Status.SimulationSpeed
+print(var())    # Reads SimulationSpeed
 ```
 
 A call with a value of the matching type writes it:
 
 ```python
-var(90.0)         # Writes Setpoint
+var(5.0)          # Writes SimulationSpeed
 ```
 
 To read another attribute, pass its `o6.AttributeId` or string name as `attr`:
@@ -92,17 +92,15 @@ import o6
 from o6 import Client
 
 with Client("opc.tcp://localhost:4840") as client:
-    var = client.objects.DistillingSystem.Status.Setpoint
-    print(var())         # e.g. 90.0 — current Setpoint value
-    var(90.0)            # write 90.0 back into Setpoint
-    print(var())         # 90.0 — server echoes the just-written value
+    var = client.objects.DistillingSystem.Status.SimulationSpeed
+    print(var())         # e.g. 1.0 — current speed factor
+    var(5.0)             # run the simulation five times faster
+    print(var())         # 5.0 — the server returns the just-written value
+    var(1.0)             # back to normal speed
 
     status, = client.objects.DistillingSystem.Start()
     print(status == o6.StatusCode.GOOD)   # True
 ```
-
-!!! info
-    Both `print(var())` lines print the same number: the second read returns the value you wrote, which equals the current Setpoint. To see a change, write a different value such as `var(85.0)` and read again.
 
 ---
 
@@ -118,13 +116,13 @@ from o6 import Client
 async def main():
     async with Client("opc.tcp://localhost:4840") as client:
         # Browse
-        var = await client.objects.DistillingSystem.Status.Setpoint
+        var = await client.objects.DistillingSystem.Status.SimulationSpeed
 
         # Read
         value = await var()
 
         # Write
-        await var(90.0)
+        await var(1.0)
 
         # Call
         status, = await client.objects.DistillingSystem.Start()

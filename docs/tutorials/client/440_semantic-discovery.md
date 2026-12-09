@@ -31,7 +31,7 @@ with Client("opc.tcp://localhost:4840") as client:
 
 Names match `BrowseName` case-insensitively: `kettle`, `KETTLE` and `Kettle` resolve to the same child. Each `.` triggers a server-side `Browse` for the named child of the current node. The result is a `Node` subclass (`VariableNode`, `ObjectNode`, `MethodNode`, …) that matches the child's `NodeClass`.
 
-`temperature.nodeId` holds the underlying `NodeId`, but you rarely need it. You read, write and call on the `Node` object itself.
+Use `o6.NodeId(temperature)` to get its identifier and inspect the namespace through `.ns`. You can read, write and call on the `Node` object itself.
 
 #### Putting it all together
 
@@ -40,7 +40,7 @@ from o6 import Client
 
 with Client("opc.tcp://localhost:4840") as client:
     temperature = client.objects.DistillingSystem.Kettle.Temperature
-    print(temperature)                # ns=client1_ns1;i=1302
+    print(temperature)                # ns=remote_distillery;i=1302
     print(type(temperature).__name__) # VariableNode
 ```
 
@@ -60,8 +60,8 @@ print(temperature())               # e.g. 20.0
 Write the value with one positional argument:
 
 ```python
-setpoint = client.objects.DistillingSystem.Status.Setpoint
-setpoint(90.0)                     # writes the Value attribute
+speed = client.objects.DistillingSystem.Status.SimulationSpeed
+speed(5.0)                         # writes the Value attribute
 ```
 
 Read another attribute with the `attr=` keyword:
@@ -98,8 +98,8 @@ with Client("opc.tcp://localhost:4840") as client:
     print("temperature:", temperature())
 
     # Write
-    setpoint = client.objects.DistillingSystem.Status.Setpoint
-    setpoint(90.0)
+    speed = client.objects.DistillingSystem.Status.SimulationSpeed
+    speed(5.0)
 
     print("browse name:", temperature(attr="BrowseName"))
     print("node class:", temperature(attr="NodeClass"))

@@ -1,6 +1,6 @@
 # Server Tutorials
 
-These tutorials build an o6\\Python server one concept at a time. The domain throughout is a small automated distillery: a still driven by a background simulation that exposes its state under `Objects/DistillingSystem` and accepts two writes, `Operating` (run / park) and `Setpoint` (target kettle temperature). The [client tutorials](../client/index.md) connect to this server.
+These tutorials build an o6\\Python server one concept at a time. The domain throughout is a small automated distillery: a still driven by a background simulation that exposes its state under `Objects/DistillingSystem`. Clients can change the simulation speed (`SimulationSpeed`) and switch to manual mode (`ManualControl`) to drive the valves and the heater themselves. The [client tutorials](../client/index.md) connect to this server.
 
 The Foundation tutorials build one runnable project. The other groups cover
 independent patterns and additional server features.

@@ -382,6 +382,21 @@ ALL_EXAMPLES: dict[str, ExampleSpec] = {
             ready_marker="OPC UA FX demo server running at opc.tcp://localhost:4840", timeout=20.0
         ),
     ),
+    "advanced_applications/reverse_connect/server": ExampleSpec(
+        entry="server.py",
+        title="Minimal Reverse Connect",
+        doc=True,
+        doc_files=("README.md", "client.py", "server.py"),
+        test=None,
+        skip_reason="manual two-port example; start the listening client first (see README)",
+    ),
+    "advanced_applications/reverse_connect/client": ExampleSpec(
+        entry="client.py",
+        title="Minimal Reverse Connect: Client",
+        doc=False,
+        test=None,
+        skip_reason="manual two-port example; start the listening client first (see README)",
+    ),
     "advanced_applications/mcp_server/server": ExampleSpec(
         entry="server.py",
         title="MCP Server",

@@ -15,14 +15,18 @@
  */
 
 #include "server.h"
+#include "../datatypes.h"
 #include "../module.h"
 #include "../types_internal.h"
+#include "../ua_extension_namespacemapping.h"
 #include "server_services_util.h"
 #include "python_nodestore.h"
 #include "server/ua_server_internal.h"
 #include "../client/client.h"
 
 #include <limits.h>
+#define NO_IMPORT_ARRAY
+#include <numpy/arrayobject.h>
 
 typedef struct PyDispatchFrame {
     struct PyDispatchFrame *parent;
@@ -548,6 +552,15 @@ pyServer_find_data_type(PyObject *self, PyObject *args) {
         Py_RETURN_NONE;
 
     PyTypeObject *pyType = UA2PYType(dt);
+    if (!pyType) {
+        /* Server-local copies are registered with Python under their global NodeId. */
+        UA_NodeId globalId = dt->typeId;
+        globalId.namespaceIndex = UA_NamespaceMapping_UA2Python(nsMapping, globalId.namespaceIndex);
+        const UA_DataType *registered =
+            UA_findDataTypeWithCustom(&globalId, o6_datatypes_global_chain());
+        if (registered)
+            pyType = UA2PYType(registered);
+    }
     if (pyType) {
         Py_INCREF(pyType);
         return (PyObject *)pyType;
@@ -1216,6 +1229,13 @@ static UA_StatusCode variableWriteResultToStatus(PyObject *result);
  * pending native call, read, or write operation when the Task finishes.
  */
 
+static bool
+isEmptyMethodArray(PyObject *item) {
+    if(PyArray_Check(item))
+        return PyArray_SIZE((PyArrayObject*)item) == 0;
+    return !PyUnicode_Check(item) && PySequence_Check(item) && PySequence_Size(item) == 0;
+}
+
 static UA_StatusCode
 methodResultToOutput(UA_Server *server, PyObject *result, size_t outputSize,
                      UA_Variant *output, const UA_Variant *definitionsValue,
@@ -1253,10 +1273,8 @@ methodResultToOutput(UA_Server *server, PyObject *result, size_t outputSize,
     for(size_t i = 0; i < outputSize; i++) {
         PyObject *item = PyTuple_GET_ITEM(result, (Py_ssize_t)i + 1);
         PyObject *conv = NULL;
-        Py_ssize_t itemSize = PySequence_Check(item) ?
-            PySequence_Size(item) : -1;
-        if(itemSize == 0 && i < definitionsSize &&
-           definitions[i].valueRank != UA_VALUERANK_SCALAR) {
+        if(i < definitionsSize && definitions[i].valueRank != UA_VALUERANK_SCALAR &&
+           isEmptyMethodArray(item)) {
             const UA_DataType *elementType = UA_Server_findDataType(
                 server, &definitions[i].dataType);
             if(!elementType)
@@ -2827,10 +2845,8 @@ pyServer_call(PyObject *self, PyObject *args) {
             for (Py_ssize_t i = 0; i < n; i++) {
                 PyObject *item = PySequence_GetItem(py_input_args, i);
                 PyObject *conv = NULL;
-                Py_ssize_t itemSize = PySequence_Check(item) ?
-                    PySequence_Size(item) : -1;
-                if(itemSize == 0 && (size_t)i < definitionsSize &&
-                   definitions[i].valueRank != UA_VALUERANK_SCALAR) {
+                if((size_t)i < definitionsSize && definitions[i].valueRank != UA_VALUERANK_SCALAR &&
+                   isEmptyMethodArray(item)) {
                     const UA_DataType *elementType = UA_Server_findDataType(
                         srv->server, &definitions[i].dataType);
                     /* Abstract Structure types need no native layout and may
@@ -3502,6 +3518,18 @@ pyServer_write_data_value(PyObject *self, PyObject *args) {
     if (!conv) {
         UA_WriteValue_clear(&wv);
         return NULL;
+    }
+    if(attr_id == UA_ATTRIBUTEID_VALUE && wv.value.hasValue &&
+       wv.value.value.data == UA_EMPTY_ARRAY_SENTINEL &&
+       wv.value.value.type == &UA_TYPES[UA_TYPES_EXTENSIONOBJECT] &&
+       pyUADataValue_needsArrayType(py_datavalue)) {
+        UA_NodeId dataType = UA_NODEID_NULL;
+        if(UA_Server_readDataType(srv->server, wv.nodeId, &dataType) == UA_STATUSCODE_GOOD) {
+            const UA_DataType *type = builtinWriteArrayType(&dataType);
+            if(type)
+                wv.value.value.type = type;
+        }
+        UA_NodeId_clear(&dataType);
     }
     if (attr_id != UA_ATTRIBUTEID_VALUE &&
         (wv.value.hasStatus || wv.value.hasSourceTimestamp ||

@@ -6,7 +6,7 @@ This page adds the distillery's folder skeleton to the server from [Creating a s
 Objects/
 └── DistillingSystem/
     ├── Identification/    Name, Manufacturer, ModelNumber
-    ├── Status/            State, Cycle, Operating, Setpoint
+    ├── Status/            State, Cycle, Operating, Setpoint, ManualControl, SimulationSpeed
     ├── Kettle/            Level, Temperature, WashStart
     ├── Distillate/        Level
     ├── Actuators/         FillValve, DrainValve, Heater
@@ -131,6 +131,6 @@ Every folder is in place. None of them has a value yet.
 
 | Topic | What it covers |
 |---|---|
-| [Add a variable](110_add-variable.md) | Drop the first writable Variable under `Status/`. |
+| [Add a variable](110_add-variable.md) | Add the first Variables under `Status/` and `Actuators/`, writable and read-only. |
 | [Add a method](120_add-method.md) | Register a callable method on the distillery. |
 | [Variables with sources](320_variables-with-sources.md) | Install read and write callbacks with `Server.implement(...)` and connect this skeleton to a real simulation. |

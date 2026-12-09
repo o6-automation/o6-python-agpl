@@ -124,12 +124,12 @@ conversion into a declared structure field uses the field's known datatype.
 
 | Python input | Binary representation |
 | --- | --- |
-| `""`, empty XmlElement, empty QualifiedName name | Null String: `ff ff ff ff` |
+| `""` | Empty String (`00 00 00 00`) |
+| `None` in a String field, empty XmlElement, empty QualifiedName name | Null (`ff ff ff ff`) |
 | `b""` | Empty ByteString: `00 00 00 00` |
 
-Both null and empty UA Strings decode as `""`. Encoding `""` as null supports
-peers that distinguish unset service filters from explicitly empty strings.
-ByteStrings keep their empty representation.
+Both null and empty UA Strings decode as `""`. Default Read and MonitoredItem
+requests use null for the index range and the data encoding name.
 
 ## Arrays and ownership
 

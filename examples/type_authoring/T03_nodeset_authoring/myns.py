@@ -66,6 +66,7 @@ o6.ns.namespace("myns", uri="http://o6.example.org/Myns/", version="1.0")
 # other `@o6.datatype` classes.
 # END MD
 
+
 # BEGIN CODE
 @o6.datatype(ns="myns", description="3-D vector of doubles; the canonical Point in the world model")
 class Point:
@@ -94,6 +95,8 @@ class BoundingBox:
     @property
     def size(self) -> Point:
         return Point(self.max.x - self.min.x, self.max.y - self.min.y, self.max.z - self.min.z)
+
+
 # END CODE
 
 
@@ -104,6 +107,7 @@ class BoundingBox:
 # (`description`, `displayName`), which clients see when they browse the
 # address space.
 # END MD
+
 
 # BEGIN CODE
 @o6.enumtype(
@@ -116,6 +120,8 @@ class RobotState:
     HOLD = o6.enumfield(2, description="paused by operator", displayName="HOLD")
     ESTOP = o6.enumfield(3, description="emergency stop asserted", displayName="E-Stop")
     FAULT = 4
+
+
 # END CODE
 
 
@@ -127,6 +133,7 @@ class RobotState:
 # `issubclass(myns.JointVelocity, myns.VelocityLimits)` is true, and code
 # can accept any velocity limit enum.
 # END MD
+
 
 # BEGIN CODE
 @o6.enumtype(ns="myns", isAbstract=True, browseName="VelocityLimits")
@@ -147,6 +154,8 @@ class LinearVelocity(VelocityLimits):
     CAREFUL = 0
     STANDARD = 1
     EXPRESS = 2
+
+
 # END CODE
 
 
@@ -159,6 +168,7 @@ class LinearVelocity(VelocityLimits):
 # as everywhere in this file.
 # END MD
 
+
 # BEGIN CODE
 @o6.referencetype(
     ns="myns",
@@ -169,6 +179,8 @@ class LinearVelocity(VelocityLimits):
 )
 class Monitors:
     pass
+
+
 # END CODE
 
 
@@ -179,6 +191,7 @@ class Monitors:
 # child nodes. `JointVectorType` has only leaves: three `PropertyType`
 # children (`j1`, `j2`, `j3`), each declared with `o6.hasProperty(...)`.
 # END MD
+
 
 # BEGIN CODE
 @o6.variabletype(
@@ -209,6 +222,8 @@ class JointVectorType(ns0.vartypes.BaseDataVariableType):
             dataType=float,
         )
     )
+
+
 # END CODE
 
 # BEGIN MD
@@ -218,6 +233,7 @@ class JointVectorType(ns0.vartypes.BaseDataVariableType):
 # `o6.hasComponent`/`o6.hasProperty`. `gripper` is an `Optional` member,
 # so instances may omit it.
 # END MD
+
 
 # BEGIN CODE
 @o6.variabletype(
@@ -230,6 +246,8 @@ class JointPoseType(ns0.vartypes.BaseDataVariableType):
     tool: ns0.vartypes.PropertyType = o6.hasProperty(
         ns0.vartypes.PropertyType(description="currently mounted tool ID", dataType=str)
     )
+
+
 # END CODE
 
 
@@ -241,6 +259,7 @@ class JointPoseType(ns0.vartypes.BaseDataVariableType):
 # has only leaves: two string Properties and two float DataVariables
 # (`max_current` is `Optional`, so instances may omit it).
 # END MD
+
 
 # BEGIN CODE
 @o6.objecttype(
@@ -260,6 +279,8 @@ class DriveType(ns0.objtypes.BaseObjectType):
     max_current: Optional[ns0.vartypes.BaseDataVariableType] = o6.hasComponent(
         ns0.vartypes.BaseDataVariableType(description="nameplate current limit [A]", dataType=float)
     )
+
+
 # END CODE
 
 # BEGIN MD
@@ -267,6 +288,7 @@ class DriveType(ns0.objtypes.BaseObjectType):
 # (`drive`, `position`) next to its own leaf Properties. The
 # `o6.hasComponent`/`o6.hasProperty` pattern nests to any depth.
 # END MD
+
 
 # BEGIN CODE
 @o6.objecttype(
@@ -288,6 +310,8 @@ class AxisType(ns0.objtypes.BaseObjectType):
     )
     drive: DriveType = o6.hasComponent(DriveType())  # complex Object child
     position: JointVectorType = o6.hasComponent(JointVectorType())  # complex Variable child
+
+
 # END CODE
 
 # BEGIN MD
@@ -296,6 +320,7 @@ class AxisType(ns0.objtypes.BaseObjectType):
 # `serial`, `pose` and `speed`. The `values={...}` dict of a `RobotType`
 # instance is keyed by BrowseName, whichever class declared the field.
 # END MD
+
 
 # BEGIN CODE
 @o6.objecttype(
@@ -310,6 +335,8 @@ class RobotType(AxisType):
     speed: ns0.vartypes.BaseDataVariableType = o6.hasComponent(
         ns0.vartypes.BaseDataVariableType(description="commanded TCP speed [mm/s]", dataType=float)
     )
+
+
 # END CODE
 
 
@@ -353,6 +380,7 @@ _HOME_POSE = JointPoseType(
 # fixed NodeIds each time the type marker is injected into a server.
 # END MD
 
+
 # BEGIN CODE
 @o6.objecttype(
     ns="myns",
@@ -367,6 +395,8 @@ class RobotType2(AxisType):
     speed: ns0.vartypes.BaseDataVariableType = o6.hasComponent(
         ns0.vartypes.BaseDataVariableType(description="commanded TCP speed [mm/s]", dataType=float)
     )
+
+
 # END CODE
 
 
@@ -378,6 +408,7 @@ class RobotType2(AxisType):
 # handler by BrowseName. The decorator returns the function unchanged, so
 # `_foo` stays a normal Python method you can call directly.
 # END MD
+
 
 # BEGIN CODE
 @o6.objecttype(ns="myns", browseName="WithMethod")
@@ -398,4 +429,6 @@ class WithMethod(ns0.objtypes.BaseObjectType):
     def _foo(self, n: o6.Int32) -> tuple[o6.StatusCode, o6.Int32]:
         print(f"[server] WithMethod.foo called with n = {n}")
         return (o6.StatusCode.GOOD, int(n) + 1)
+
+
 # END CODE

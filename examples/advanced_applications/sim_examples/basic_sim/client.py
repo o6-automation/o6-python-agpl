@@ -122,7 +122,9 @@ try:
 
 except StatusCodeError as e:
     print(f"Error: connection failed: {e}")
-    print("Make sure the server is running: examples/advanced_applications/sim_examples/basic_sim/server.py")
+    print(
+        "Make sure the server is running: examples/advanced_applications/sim_examples/basic_sim/server.py"
+    )
 except Exception as e:
     print(f"Error: {e}")
 

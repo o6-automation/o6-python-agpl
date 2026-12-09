@@ -1,6 +1,6 @@
 # Events
 
-An event reports something that happens at a specific moment: a batch starts or ends, the state changes, or a client changes the setpoint. A value change says "the temperature moved from 20.0 to 20.1". An event says "the still transitioned from `Filling` to `Heating`".
+An event reports something that happens at a specific moment: a batch starts or ends, the state changes, or a client switches the still to manual mode. A value change says "the temperature moved from 20.0 to 20.1". An event says "the still transitioned from `Filling` to `Heating`".
 
 On this page the server emits an event on every batch transition and every client write. Clients subscribed to the `Server` object or to `DistillingSystem` receive it. Optionally, the events use a declared `DistilleryEventType`.
 
@@ -118,10 +118,11 @@ Call it on a client write too, so subscribers hear about it immediately instead
 of at the next batch step:
 
 ```python
-if cur_setpoint != last_written_setpoint:
-    sim_state["setpoint"] = float(cur_setpoint)
-    emit(draft, sim_state, f"Setpoint set to {cur_setpoint:.1f} °C by a client", 400)
+if manual != mirror["manual"]:
+    emit(draft, sim_state, f"ManualControl set to {manual} by a client", 400)
 ```
+
+`manual` and `mirror` are the polled `ManualControl` value and the value the server last wrote, as in the update loop of `server.py` ([Set the Stage](../setup.md)).
 
 #### Putting it all together
 

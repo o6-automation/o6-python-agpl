@@ -32,10 +32,10 @@ round-trip. When called from a different process, it reads from
 the published shm segment.
 
 The simulator is an autonomous state machine. The valves and
-heater are driven by the state machine; clients do not control
-the device directly. The two writable OPC UA variables
-(``Operating``, ``Setpoint``) feed back into the state via
-``write_state()`` from the server.
+heater are driven by the state machine. The server feeds client
+writes back into the sim: ``set_speed()`` changes the speed factor
+while the sim runs, and ``apply_manual_control()`` pauses the batch
+sequence and hands the valves and heater to the client.
 """
 
 import contextlib
@@ -75,6 +75,10 @@ IDLE_HOLD = 2.0  # seconds of sim time to wait between batches
 # Wall-clock sleep between loop iterations.
 TICK = 0.1
 
+# Allowed speed factor range.
+MIN_SPEED = 0.1
+MAX_SPEED = 100.0
+
 # Shared-memory segment size. Plenty of room for the pickled state
 # dict; 4 KB is enough to hold thousands of state updates.
 SHM_SIZE = 4096
@@ -112,7 +116,9 @@ def _new_state() -> dict:
         "heater": False,
         "distillate_level": 0.0,
         "setpoint": SETPOINT_TEMP,
+        "speed": 1.0,
         "operating": True,
+        "manual_control": False,
         "wash_start": 0.0,
         "cycle": 0,
     }
@@ -127,8 +133,38 @@ def _transition(s: dict, new_state: str, timer: list[float]) -> None:
     print(f"  -> {new_state}")
 
 
+def _step_manual(s: dict, dt: float) -> None:
+    """Advance the physics with client-driven actuators; the phase stays paused."""
+    if s["fill_valve"]:
+        added = min(100.0 - s["kettle_level"], FILL_RATE * dt)
+        s["kettle_level"] += added
+        if s["kettle_level"] > 0.0:
+            s["kettle_temp"] += (AMBIENT_TEMP - s["kettle_temp"]) * added / s["kettle_level"]
+    if s["drain_valve"]:
+        s["kettle_level"] = max(0.0, s["kettle_level"] - DRAIN_RATE * dt)
+    if s["heater"]:
+        if s["kettle_temp"] < s["setpoint"]:
+            s["kettle_temp"] = min(s["setpoint"], s["kettle_temp"] + HEAT_RATE * dt)
+        else:
+            s["kettle_temp"] = max(s["setpoint"], s["kettle_temp"] - COOL_RATE * dt)
+    else:
+        s["kettle_temp"] = max(AMBIENT_TEMP, s["kettle_temp"] - COOL_RATE * dt)
+    if (
+        s["heater"]
+        and s["kettle_temp"] >= s["setpoint"]
+        and not s["fill_valve"]
+        and not s["drain_valve"]
+    ):
+        spirit = min(SPIRIT_RATE * dt, s["kettle_level"], 100.0 - s["distillate_level"])
+        s["kettle_level"] -= spirit
+        s["distillate_level"] += spirit
+
+
 def _step(s: dict, dt: float, timer: list[float]) -> None:
     """Advance the state machine by ``dt`` seconds of sim time."""
+    if s["manual_control"]:
+        _step_manual(s, dt)
+        return
     timer[0] += dt
 
     if s["state"] == STATE_IDLE:
@@ -250,8 +286,8 @@ def start(speed: float = 1.0, silent: bool = False) -> None:
     """
     global _stop, _thread, _shm, _shm_fd, _shm_path, _local, state
 
-    if speed <= 0:
-        raise ValueError(f"speed must be > 0, got {speed}")
+    if not MIN_SPEED <= speed <= MAX_SPEED:
+        raise ValueError(f"speed must be between {MIN_SPEED:g} and {MAX_SPEED:g}, got {speed}")
 
     with _lock:
         if _thread is not None and _thread.is_alive():
@@ -270,6 +306,7 @@ def start(speed: float = 1.0, silent: bool = False) -> None:
         _local = True
         _stop = threading.Event()
         state = _new_state()
+        state["speed"] = float(speed)
 
         # Publish the shm path so other processes can attach.
         with open(NAME_FILE, "w") as f:
@@ -279,12 +316,11 @@ def start(speed: float = 1.0, silent: bool = False) -> None:
             print(f"simulator started: {path}  (speed x{speed})")
 
     def _run():
-        dt = speed * TICK
         timer = [0.0]
         try:
             while not _stop.is_set():
                 with _lock:
-                    _step(state, dt, timer)
+                    _step(state, state["speed"] * TICK, timer)
                     _publish(state)
                 _stop.wait(TICK)
         finally:
@@ -374,11 +410,38 @@ def get_state() -> dict | None:
 def write_state(new_state: dict) -> None:
     """Replace the sim's current state with ``new_state``.
 
-    Used by the server to push client writes (Operating / Setpoint)
-    into the sim thread. No-op if the sim is not running locally.
+    Merges the keys of ``new_state`` into the running state. No-op if
+    the sim is not running locally.
     """
     with _lock:
         if not _local or state is None:
             return
         for k, v in new_state.items():
             state[k] = v
+
+
+def set_speed(speed: float) -> bool:
+    """Change the speed factor. Returns False if out of range or not running locally."""
+    if not MIN_SPEED <= speed <= MAX_SPEED:
+        return False
+    with _lock:
+        if not _local or state is None:
+            return False
+        state["speed"] = float(speed)
+        return True
+
+
+def apply_manual_control(enabled: bool, fill_valve: bool, drain_valve: bool, heater: bool) -> bool:
+    """Enter manual mode with the given actuators, or leave it (actuators ignored).
+
+    Returns False if the sim is not running locally.
+    """
+    with _lock:
+        if not _local or state is None:
+            return False
+        state["manual_control"] = bool(enabled)
+        if enabled:
+            state["fill_valve"] = bool(fill_valve)
+            state["drain_valve"] = bool(drain_valve)
+            state["heater"] = bool(heater)
+        return True

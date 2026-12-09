@@ -539,7 +539,8 @@ pyUAStruct_setattro(PyObject *self, PyObject *name, PyObject *value) {
         PyDict_DelItem(s->dict, name);
         PyErr_Clear(); // If the key didn't exist
         // Continue clearing the entry in the structure below
-    } else if(memberType == match.uaType) {
+    } else if(memberType == match.uaType &&
+              (isArray || match.dimension == PYVALUEDIMENSION_SCALAR)) {
         // Matching type and dimensions. Set the attribute in the dict.
         int res = PyDict_SetItemString(s->dict, snakeName, value);
         if(res < 0)
@@ -720,6 +721,11 @@ pyUAStruct_getattro(PyObject *self, PyObject *name) {
 
     MemberKind kind = memberKind(isArray, isOptional);
     void *slot = &s->data[outOffset];
+    /* Caching a null String as Python "" would turn it into a length-zero
+     * String on the next encode or shallow copy. Keep the null slot native. */
+    if(kind == MEMBER_SCALAR && memberType->typeKind == UA_DATATYPEKIND_STRING &&
+       !((UA_String*)slot)->data)
+        return UA2PY(slot, memberType, NULL);
     size_t size = slotSize(kind, memberType);
     if(kind == MEMBER_OPTIONAL && !*(void**)slot) {
         if(PyDict_SetItem(s->dict, name, Py_None) < 0)

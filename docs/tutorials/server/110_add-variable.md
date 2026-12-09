@@ -1,6 +1,6 @@
 # Add a variable
 
-This page adds the first values to the folders from [Add a hierarchy](105_add-hierarchy.md): the two values an operator changes, `Setpoint` and `Operating`, then read-only values such as `Heater` and the `Identification/` text. A Variable is a named slot with a value, attached to a parent node.
+This page adds the first values to the folders from [Add a hierarchy](105_add-hierarchy.md): `Setpoint`, the values a client may change, such as `ManualControl` and `Heater`, and read-only values such as `Operating` and the `Identification/` text. A Variable is a named slot with a value, attached to a parent node.
 
 ---
 
@@ -130,15 +130,22 @@ server.stop()
 
 ---
 
-## A second writable value: `Operating`
+## Values a client may write: `ManualControl` and the actuators
 
-`Operating` is a `True`/`False` flag in `Status/` that says whether the distillery should run batches.
+`ManualControl` is a `True`/`False` flag in `Status/`. A client writes `True` to pause the batch sequence and take over the valves and the heater.
 
 ```python
-operating = server.addVariable("Operating", status, True, nodeId="ns=1;i=1203", writable=True)
+manual = server.addVariable("ManualControl", status, False, nodeId="ns=1;i=1205", writable=True)
 ```
 
 The value is a `bool`, so it becomes a `Boolean`. `writable=True` is the default; it is spelled out here because the next section turns it off.
+
+`Heater` sits under `Actuators/`, not `Status/`. It is writable too. While `ManualControl` is `False`, the simulation drives it and overwrites a client's write on its next update:
+
+```python
+actuators = server.addObject("Actuators", sys, nodeId="ns=1;i=1500")
+heater = server.addVariable("Heater", actuators, False, nodeId="ns=1;i=1503", writable=True)
+```
 
 ---
 
@@ -146,26 +153,22 @@ The value is a `bool`, so it becomes a `Boolean`. `writable=True` is the default
 
 Everything else the still reports is read-only. With `writable=False`, the value can still be read, and write requests are rejected.
 
-`Heater` looks like a switch, but the simulation drives it as part of the batch cycle and would overwrite an external write on the next tick. It is read-only and sits under `Actuators/`, not `Status/`:
+`Setpoint` and `Operating` report the simulation's values, so the distillery declares them read-only:
 
 ```python
-actuators = server.addObject("Actuators", sys, nodeId="ns=1;i=1500")
-heater = server.addVariable(
-    "Heater",
-    actuators,
-    False,
-    nodeId="ns=1;i=1503",
-    writable=False,
-)
+setpoint = server.addVariable("Setpoint", status, 85.0, nodeId="ns=1;i=1204", writable=False)
+operating = server.addVariable("Operating", status, True, nodeId="ns=1;i=1203", writable=False)
 ```
+
+The server itself can still write them, with `server.write(...)` or the handle as shown above. That is how the update loop in [The distillery server](500_distillery_server.md) copies the simulation's values in.
 
 !!! info
     `writable=False` clears a bit in the Variable's `AccessLevel`
     attribute, which a client checks before it writes. In the distillery,
-    `Setpoint` and `Operating` are the only values a client may change.
-    Kettle readings, valve and heater state and identification text are
-    read-only, because the simulation (or the machine's nameplate) is their
-    source of truth.
+    a client may change only `ManualControl`, `SimulationSpeed` and the
+    three actuators. Status values, kettle readings and identification
+    text are read-only, because the simulation (or the machine's
+    nameplate) is their source of truth.
 
 `Identification/` holds three read-only strings that describe the machine:
 

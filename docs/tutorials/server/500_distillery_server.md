@@ -24,8 +24,9 @@ callbacks with `Server.implement(...)` and a periodic tick with
 `addRepeatedCallback`, which scale to bigger servers. This server is small
 enough to need neither. `server.py` uses plain `writable=True/False`
 variables and a hand-written `while` loop (`time.sleep(POLL_INTERVAL)`). The
-loop polls the two writable variables for client changes and pushes values
-with call syntax (`some_var(new_value)`). The event log uses the
+loop polls the writable variables (`SimulationSpeed`, `ManualControl` and the
+three actuators) for client changes and pushes values with call syntax
+(`some_var(new_value)`). The event log uses the
 "writable event log" pattern from [Events](340_events.md).
 
 The declared types ([200](200_declare-object-type.md)–[230](230_declare-data-type.md))

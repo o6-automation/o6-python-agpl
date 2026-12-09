@@ -10,6 +10,17 @@ For a long-running application, check the
 a valid Credential, the process exits ten minutes after importing `o6`.
 The AGPL build has no Script Mode timer.
 
+When Script Mode expires, the process ends without Python shutdown:
+
+- `atexit` handlers and `finally` blocks don't run, and unflushed buffers,
+  such as those of open files or `sys.stdout`, are lost.
+- On Linux and macOS the timer is the process's `SIGALRM`. In Script Mode, don't
+  use `signal.alarm()`, `signal.setitimer(signal.ITIMER_REAL, ...)` or a
+  `SIGALRM` handler. They replace the timer or its handler.
+- To keep a host application running, import `o6` only in a child process,
+  for example one started with `multiprocessing`. The timer then ends only that
+  process.
+
 ## Creating a client
 
 Constructing a client does not connect it. The constructor takes the common
@@ -41,7 +52,7 @@ Client(
     username=None,           # UserNameIdentityToken
     password=None,
     allowNonePolicyPassword=False,  # explicit opt-in for plaintext password tokens
-    name="",                 # process-unique client name
+    name="",                 # unique among live clients
 )
 ```
 
@@ -53,21 +64,20 @@ Client(
 ### The client name
 
 Every client has a `name`. Without one, clients are named `client1`,
-`client2`, … in construction order. The name is the *scope* under which the
-server's namespaces are registered in the process-wide namespace table (see
-[Namespaces and NodeIds](../sdk-fundamentals/namespace/namespace-mapping-in-o6.md#namespaces-and-nodeids)). Scopes let
-several clients talk to servers that use the same namespace URIs without
-colliding.
+`client2`, … in construction order, skipping names already in use. A full
+`disconnect()` releases the name, including when a context manager exits.
+A disconnected client claims its name again when it reconnects. Closing only the SecureChannel with `closeSession=False` keeps the
+name reserved with the Session.
 
 A name must be a valid Python identifier, must not match `server<digits>`,
-must not be `global` or `::global`, and must be unique in the process.
+must not be `global` or `::global`, and must be unique among live clients.
 Construction raises `ValueError` otherwise:
 
 ```python
 Client(url, name="plant-hmi")   # ValueError: not an identifier
 Client(url, name="server1")     # ValueError: reserved pattern
-Client(url, name="hmi")         # fine, once
-Client(url, name="hmi")         # ValueError: not unique
+hmi = Client(url, name="hmi")   # reserves this name
+Client(url, name="hmi")         # ValueError while hmi holds it
 ```
 
 ### Everything else goes on `client.config`
@@ -90,7 +100,7 @@ Common settings:
 
 | Property | Meaning |
 | --- | --- |
-| `endpointUrl` | Server URL, `opc.tcp://host[:port][/path]`, with an IPv6 address in brackets such as `opc.tcp://[::1]:4840`. Required before any connect. |
+| `endpointUrl` | Server URL, `opc.tcp://host[:port][/path]`, with an IPv6 address in brackets such as `opc.tcp://[::1]:4840`. Required before any connect. WebSocket URLs (`opc.ws://`, `opc.wss://`) raise `ValueError`; see [listening addresses](../server/lifecycle.md#quotas-intervals-and-listening-addresses) for the relay workaround. |
 | `endpoint` | A complete `EndpointDescription`, usually taken from `getEndpoints()`, to pin the exact endpoint instead of letting the client select one. |
 | `securityMode` | `o6.SecurityMode.NONE` / `SIGN` / `SIGN_AND_ENCRYPT`. |
 | `securityPolicy` | Short name (`"Basic256Sha256"`) or `o6.SecurityPolicy` member. `securityPolicyUri` holds the full URI. |
@@ -415,10 +425,9 @@ handles for deleted or replaced nodes. See
   closes the channel and releases the client on its event loop, without
   waiting. A connected client also emits a `ResourceWarning`. Do not rely on the
   garbage collector; use the context manager or call `disconnect()`.
-- Client names, and therefore namespace scopes, are never reused within a
-  process. Creating and discarding thousands of clients grows the namespace
-  table. In a service, reconnect an existing client instead of constructing new
-  ones.
+- Clients connecting to the same server application share discovered namespace
+  entries. NodeIds from a previous connection remain usable on that server.
+  See [Namespace mapping in o6](../sdk-fundamentals/namespace/namespace-mapping-in-o6.md#namespaces-and-nodeids).
 
 ## Event loops and integration
 
