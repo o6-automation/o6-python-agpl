@@ -7,7 +7,7 @@ and developing information models. Protocol processing runs in native C;
 Python provides the application logic and typed representations of the data
 and models exchanged between systems.
 
-o6\Python is certification-ready with the 2025 OPC UA Server Profile.
+o6\Python is certification-ready under the Standard 2025 UA Server Profile.
 
 ## Documentation
 
